@@ -57,19 +57,20 @@ for t in page_templates:
         st.write(t['model'])
 
     with col4:
-        run_key = f"run_{t['id']}"
-        edit_key = f"edit_{t['id']}"
-        del_key = f"del_{t['id']}"
-        if st.button("▶️ Run", key=run_key):
-            st.switch_page("pages/02_run.py")
-        if st.button("✏️ Edit", key=edit_key):
-            st.session_state._edit_tid = t['id']
-            st.switch_page("pages/01_create.py")
-        with st.popover("🗑️", key=del_key):
-            st.warning(f"Delete template '{t['name']}'? This also removes execution history.")
-            if st.button("Confirm Delete", key=f"confirm_{t['id']}"):
-                delete_template(t["id"])
-                st.rerun()
+        acol1, acol2, acol3 = st.columns(3)
+        with acol1:
+            if st.button("▶️", key=f"run_{t['id']}"):
+                st.switch_page("pages/02_run.py")
+        with acol2:
+            if st.button("✏️", key=f"edit_{t['id']}"):
+                st.session_state._edit_tid = t['id']
+                st.switch_page("pages/01_create.py")
+        with acol3:
+            with st.popover("🗑️", key=f"del_{t['id']}"):
+                st.warning(f"Delete template '{t['name']}'? This also removes execution history.")
+                if st.button("Confirm Delete", key=f"confirm_{t['id']}"):
+                    delete_template(t["id"])
+                    st.rerun()
 
     st.divider()
 

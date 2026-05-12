@@ -57,7 +57,7 @@ for t in page_templates:
         st.write(t['model'])
 
     with col4:
-        acol1, acol2, acol3 = st.columns(3)
+        acol1, acol2, acol3 = st.columns(3, gap="small")
         with acol1:
             if st.button("▶️", key=f"run_{t['id']}"):
                 st.switch_page("pages/02_run.py")

@@ -134,7 +134,7 @@ def replace_variables(prompt: str, values: dict) -> str:
         key = match.group(1).strip()
         return str(values.get(key, match.group(0)))
 
-    return re.sub(r"\{\{(\w+)\}\}", replacer, prompt)
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", replacer, prompt)
 
 
 # ── Run Button ──────────────────────────────────────────────────────────────

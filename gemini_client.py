@@ -75,9 +75,10 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
         RuntimeError: If the API call fails.
     """
     client = get_client()
-    contents = []
 
-    user_parts = [user_prompt]
+    # Build contents as a flat list — SDK auto-wraps into Content/Part objects.
+    # Do NOT manually construct types.Content() — that requires strict Part types.
+    contents = [user_prompt]
 
     if files:
         for file_path in files:
@@ -86,20 +87,18 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                 (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
             ):
                 img = Image.open(file_path)
-                user_parts.append(img)
+                contents.append(img)
             else:
                 mime_type, _ = mimetypes.guess_type(file_path)
                 if not mime_type:
                     mime_type = "application/octet-stream"
                 with open(file_path, "rb") as f:
-                    user_parts.append(
+                    contents.append(
                         types.Part.from_bytes(
                             data=f.read(),
                             mime_type=mime_type,
                         )
                     )
-
-    contents.append(types.Content(role="user", parts=user_parts))
 
     try:
         response = client.models.generate_content(

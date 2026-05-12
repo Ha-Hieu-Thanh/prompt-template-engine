@@ -1,0 +1,11 @@
+[project]
+name = "prompt-template"
+version = "0.1.0"
+description = "MVP Prompt Template app with Streamlit + Gemini"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.53.0",
+    "google-genai>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "Pillow>=10.0.0",
+]

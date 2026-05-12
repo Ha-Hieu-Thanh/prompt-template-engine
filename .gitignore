@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+uploads/*.tmp
+uploads/*.png
+uploads/*.jpg
+*.db
+.DS_Store
+.sisyphus/evidence/

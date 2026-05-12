@@ -3,13 +3,17 @@ from template_store import list_templates, delete_template
 
 st.set_page_config(page_title="Prompt Templates", layout="wide")
 
-st.title("📋 Prompt Templates")
-st.markdown("Create and run reusable AI prompt templates with Gemini.")
+tcol, bcol = st.columns([3, 1])
+with tcol:
+    st.title("📋 Prompt Templates")
+with bcol:
+    st.write("")
+    st.write("")
+    if st.button("Create", type="primary"):
+        st.session_state.pop("_edit_tid", None)
+        st.switch_page("pages/01_create.py")
 
-# Always-visible Create button
-if st.button("+ Create New Template", type="primary", use_container_width=True):
-    st.session_state.pop("_edit_tid", None)
-    st.switch_page("pages/01_create.py")
+st.markdown("Create and run reusable AI prompt templates with Gemini.")
 
 templates = list_templates()
 

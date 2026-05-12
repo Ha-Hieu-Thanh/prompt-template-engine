@@ -6,40 +6,84 @@ st.set_page_config(page_title="Prompt Templates", layout="wide")
 st.title("📋 Prompt Templates")
 st.markdown("Create and run reusable AI prompt templates with Gemini.")
 
+# Always-visible Create button
+if st.button("+ Create New Template", type="primary", use_container_width=True):
+    st.session_state.pop("_edit_tid", None)
+    st.switch_page("pages/01_create.py")
+
 templates = list_templates()
 
 if not templates:
     st.info("No templates yet. Create your first template!")
-    if st.button("+ Create New Template", type="primary"):
-        st.session_state.pop("_edit_tid", None)
-        st.switch_page("pages/01_create.py")
     st.stop()
 
-for t in templates:
-    col1, col2, col3, col4 = st.columns([3, 2, 1, 2])
+# Pagination
+PAGE_SIZE = 5
+total_pages = max(1, (len(templates) + PAGE_SIZE - 1) // PAGE_SIZE)
+
+if "page" not in st.session_state or st.session_state.page >= total_pages:
+    st.session_state.page = 0
+
+page = st.session_state.page
+start = page * PAGE_SIZE
+end = start + PAGE_SIZE
+page_templates = templates[start:end]
+
+# Table header
+hdr = st.columns([3, 4, 2, 3])
+hdr[0].markdown("**Name**")
+hdr[1].markdown("**Description**")
+hdr[2].markdown("**Model**")
+hdr[3].markdown("**Actions**")
+
+st.divider()
+
+# Table rows
+for t in page_templates:
+    col1, col2, col3, col4 = st.columns([3, 4, 2, 3])
 
     with col1:
         st.write(f"**{t['name']}**")
+
+    with col2:
         desc = t.get("description", "") or ""
         st.caption(desc[:100] + ("..." if len(desc) > 100 else ""))
 
-    with col2:
-        st.write(f"Model: {t['model']}")
-
     with col3:
-        st.write(f"ID: {t['id']}")
+        st.write(t['model'])
 
     with col4:
-        if st.button("▶️ Run", key=f"run_{t['id']}"):
+        run_key = f"run_{t['id']}"
+        edit_key = f"edit_{t['id']}"
+        if st.button("▶️ Run", key=run_key):
             st.switch_page("pages/02_run.py")
-        if st.button("✏️ Edit", key=f"edit_{t['id']}"):
+        if st.button("✏️ Edit", key=edit_key):
             st.session_state._edit_tid = t['id']
             st.switch_page("pages/01_create.py")
 
     with st.popover("🗑️ Delete", key=f"del_{t['id']}"):
-        st.warning(f"Delete template '{t['name']}'? This also removes execution history.")
+        st.warning(
+            f"Delete template '{t['name']}'? "
+            "This also removes execution history."
+        )
         if st.button("Confirm Delete", key=f"confirm_{t['id']}"):
             delete_template(t["id"])
             st.rerun()
 
     st.divider()
+
+# Pagination controls
+prev_col, page_col, next_col, _ = st.columns([1, 2, 1, 2])
+
+with prev_col:
+    if st.button("◀ Previous", disabled=(page == 0), key="prev_page"):
+        st.session_state.page -= 1
+        st.rerun()
+
+with page_col:
+    st.markdown(f"**Page {page + 1} of {total_pages}**")
+
+with next_col:
+    if st.button("Next ▶", disabled=(page >= total_pages - 1), key="next_page"):
+        st.session_state.page += 1
+        st.rerun()

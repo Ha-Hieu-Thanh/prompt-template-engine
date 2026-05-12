@@ -42,13 +42,12 @@ elif not is_edit:
         st.session_state.input_fields = []
 
 # --- Template Metadata Form ---
-name = st.text_input("Template Name *", value=st.session_state.get("_name", ""), key="_name")
-description = st.text_area("Description", value=st.session_state.get("_description", ""), key="_description")
+name = st.text_input("Template Name *", key="_name")
+description = st.text_area("Description", key="_description")
 system_prompt = st.text_area(
     "System Prompt",
     height=200,
     help="Use {{variable_name}} for placeholders",
-    value=st.session_state.get("_system_prompt", ""),
     key="_system_prompt",
 )
 
@@ -71,7 +70,7 @@ temperature = st.slider(
     "Temperature",
     0.0,
     2.0,
-    st.session_state.get("_temperature", 0.7),
+    0.7,
     0.05,
     key="_temperature",
 )

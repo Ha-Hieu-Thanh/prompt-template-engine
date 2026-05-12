@@ -59,20 +59,17 @@ for t in page_templates:
     with col4:
         run_key = f"run_{t['id']}"
         edit_key = f"edit_{t['id']}"
+        del_key = f"del_{t['id']}"
         if st.button("▶️ Run", key=run_key):
             st.switch_page("pages/02_run.py")
         if st.button("✏️ Edit", key=edit_key):
             st.session_state._edit_tid = t['id']
             st.switch_page("pages/01_create.py")
-
-    with st.popover("🗑️ Delete", key=f"del_{t['id']}"):
-        st.warning(
-            f"Delete template '{t['name']}'? "
-            "This also removes execution history."
-        )
-        if st.button("Confirm Delete", key=f"confirm_{t['id']}"):
-            delete_template(t["id"])
-            st.rerun()
+        with st.popover("🗑️", key=del_key):
+            st.warning(f"Delete template '{t['name']}'? This also removes execution history.")
+            if st.button("Confirm Delete", key=f"confirm_{t['id']}"):
+                delete_template(t["id"])
+                st.rerun()
 
     st.divider()
 

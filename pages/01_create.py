@@ -1,0 +1,198 @@
+import streamlit as st
+from template_store import create_template, get_template, update_template
+from gemini_client import AVAILABLE_MODELS
+
+st.set_page_config(page_title="Create Template", layout="wide")
+st.title("Create / Edit Template")
+
+template_id = st.query_params.get("id")
+is_edit = template_id is not None
+
+if "input_fields" not in st.session_state:
+    st.session_state.input_fields = []
+
+if is_edit and not st.session_state.get("_loaded", False):
+    t = get_template(int(template_id))
+    if t:
+        st.session_state["_name"] = t["name"]
+        st.session_state["_description"] = t.get("description", "")
+        st.session_state["_system_prompt"] = t.get("system_prompt", "")
+        st.session_state["_model"] = t["model"]
+        st.session_state["_temperature"] = t["temperature"]
+        st.session_state.input_fields = []
+        for inp in t.get("inputs", []):
+            st.session_state.input_fields.append({
+                "key": inp["key"],
+                "label": inp["label"],
+                "type": inp["type"],
+                "required": bool(inp.get("required", 0)),
+                "placeholder": inp.get("placeholder", ""),
+                "options": inp.get("select_options", ""),
+            })
+        st.session_state["_loaded"] = True
+elif not is_edit:
+    for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
+        if key in st.session_state:
+            del st.session_state[key]
+    st.session_state.input_fields = []
+
+# --- Template Metadata Form ---
+name = st.text_input("Template Name *", value=st.session_state.get("_name", ""), key="_name")
+description = st.text_area("Description", value=st.session_state.get("_description", ""), key="_description")
+system_prompt = st.text_area(
+    "System Prompt",
+    height=200,
+    help="Use {{variable_name}} for placeholders",
+    value=st.session_state.get("_system_prompt", ""),
+    key="_system_prompt",
+)
+
+saved_model_id = st.session_state.get("_model", "")
+model_index = 0
+if saved_model_id:
+    for i, m in enumerate(AVAILABLE_MODELS):
+        if m["id"] == saved_model_id:
+            model_index = i
+            break
+
+model = st.selectbox(
+    "Model",
+    options=AVAILABLE_MODELS,
+    format_func=lambda m: m["label"],
+    index=model_index,
+)
+
+temperature = st.slider(
+    "Temperature",
+    0.0,
+    2.0,
+    st.session_state.get("_temperature", 0.7),
+    0.05,
+    key="_temperature",
+)
+
+# --- Dynamic Input Fields Builder ---
+st.subheader("Input Fields")
+st.caption("Define the variables users will fill in when running this template.")
+
+for i, field in enumerate(st.session_state.input_fields):
+    with st.container(border=True):
+        st.write(f"**Field {i + 1}**")
+        cols = st.columns([1, 1, 1, 0.5])
+        with cols[0]:
+            field["key"] = st.text_input(
+                "Key (variable name)",
+                value=field["key"],
+                key=f"key_{i}",
+            )
+        with cols[1]:
+            field["label"] = st.text_input(
+                "Label",
+                value=field["label"],
+                key=f"label_{i}",
+            )
+        with cols[2]:
+            FIELD_TYPES = ["TEXT", "TEXTAREA", "IMAGE", "FILE", "NUMBER", "BOOLEAN", "SELECT"]
+            type_index = FIELD_TYPES.index(field["type"]) if field["type"] in FIELD_TYPES else 0
+            field["type"] = st.selectbox(
+                "Type",
+                FIELD_TYPES,
+                index=type_index,
+                key=f"type_{i}",
+            )
+        with cols[3]:
+            field["required"] = st.checkbox(
+                "Required",
+                value=field["required"],
+                key=f"req_{i}",
+            )
+
+        if field["type"] in ("TEXT", "TEXTAREA"):
+            field["placeholder"] = st.text_input(
+                "Placeholder",
+                value=field.get("placeholder", ""),
+                key=f"ph_{i}",
+            )
+
+        if field["type"] == "SELECT":
+            field["options"] = st.text_area(
+                "Options (one per line)",
+                value=field.get("options", ""),
+                key=f"opt_{i}",
+            )
+
+        if st.button("Remove", key=f"remove_{i}"):
+            st.session_state.input_fields.pop(i)
+            st.rerun()
+
+if st.button("+ Add Input Field"):
+    st.session_state.input_fields.append(
+        {"key": "", "label": "", "type": "TEXT", "required": False, "placeholder": "", "options": ""}
+    )
+    st.rerun()
+
+# --- Save ---
+if st.button("Save Template", type="primary"):
+    errors = []
+
+    if not name.strip():
+        errors.append("Template name is required.")
+
+    keys = [f["key"].strip() for f in st.session_state.input_fields if f["key"].strip()]
+    if len(keys) != len(set(keys)):
+        errors.append("Input field keys must be unique.")
+
+    for f in st.session_state.input_fields:
+        if not f["key"].strip():
+            errors.append("All input fields must have a key.")
+            break
+
+    if errors:
+        for err in errors:
+            st.error(err)
+    else:
+        model_id = model["id"] if isinstance(model, dict) else model
+        inputs = []
+        for i, f in enumerate(st.session_state.input_fields):
+            select_options = ""
+            if f["type"] == "SELECT":
+                select_options = "\n".join(
+                    ln.strip()
+                    for ln in f.get("options", "").strip().split("\n")
+                    if ln.strip()
+                )
+            inputs.append({
+                "key": f["key"].strip(),
+                "label": f["label"].strip(),
+                "type": f["type"],
+                "required": 1 if f["required"] else 0,
+                "placeholder": f.get("placeholder", ""),
+                "select_options": select_options,
+                "sort_order": i,
+            })
+
+        if is_edit:
+            update_template(
+                int(template_id),
+                name.strip(),
+                description.strip(),
+                system_prompt.strip(),
+                model_id,
+                temperature,
+                inputs,
+            )
+            st.success("Template updated!")
+        else:
+            create_template(
+                name.strip(),
+                description.strip(),
+                system_prompt.strip(),
+                model_id,
+                temperature,
+                inputs,
+            )
+            st.success("Template created!")
+
+        st.session_state._loaded = False
+        st.session_state.input_fields = []
+        st.switch_page("app.py")

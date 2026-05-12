@@ -7,4 +7,4 @@ uploads/*.png
 uploads/*.jpg
 *.db
 .DS_Store
-.sisyphus/evidence/
+.sisyphus/

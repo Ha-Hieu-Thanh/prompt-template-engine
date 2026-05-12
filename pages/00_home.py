@@ -83,18 +83,16 @@ for t in page_templates:
 
     st.divider()
 
-# Pagination controls
-prev_col, page_col, next_col, _ = st.columns([1, 2, 1, 2])
-
-with prev_col:
-    if st.button("◀ Previous", disabled=(page == 0), key="prev_page"):
-        st.session_state.page -= 1
-        st.rerun()
-
-with page_col:
-    st.markdown(f"**Page {page + 1} of {total_pages}**")
-
-with next_col:
-    if st.button("Next ▶", disabled=(page >= total_pages - 1), key="next_page"):
-        st.session_state.page += 1
-        st.rerun()
+_, outer, _ = st.columns([1, 2, 1])
+with outer:
+    prev_col, page_col, next_col = st.columns([1, 2, 1])
+    with prev_col:
+        if st.button("◀ Previous", disabled=(page == 0), use_container_width=True, key="prev_page"):
+            st.session_state.page -= 1
+            st.rerun()
+    with page_col:
+        st.markdown(f"<p style='text-align:center;margin:0;line-height:2.5'><strong>Page {page + 1} of {total_pages}</strong></p>", unsafe_allow_html=True)
+    with next_col:
+        if st.button("Next ▶", disabled=(page >= total_pages - 1), use_container_width=True, key="next_page"):
+            st.session_state.page += 1
+            st.rerun()

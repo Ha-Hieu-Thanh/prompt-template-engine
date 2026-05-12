@@ -31,10 +31,13 @@ if is_edit and not st.session_state.get("_loaded", False):
             })
         st.session_state["_loaded"] = True
 elif not is_edit:
-    for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
-        if key in st.session_state:
-            del st.session_state[key]
-    st.session_state.input_fields = []
+    # On first visit, ensure clean state.  On reruns (e.g. after button click)
+    # let Streamlit preserve widget values via the `key` parameter.
+    if not st.session_state.get("_initialized", False):
+        st.session_state._initialized = True
+        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
+            st.session_state.pop(key, None)
+        st.session_state.input_fields = []
 
 # --- Template Metadata Form ---
 name = st.text_input("Template Name *", value=st.session_state.get("_name", ""), key="_name")

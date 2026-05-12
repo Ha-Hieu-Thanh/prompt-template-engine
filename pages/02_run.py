@@ -6,9 +6,9 @@ import re
 
 import streamlit as st
 
-from gemini_client import generate
-from history_store import save_execution
-from template_store import get_template, list_templates
+from prompt_template.gemini_client import generate
+from prompt_template.history_store import save_execution
+from prompt_template.template_store import get_template, list_templates
 
 st.set_page_config(page_title="Run Template", layout="wide")
 st.title("▶️ Run Prompt Template")

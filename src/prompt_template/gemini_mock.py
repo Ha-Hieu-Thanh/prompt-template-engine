@@ -200,7 +200,7 @@ if __name__ == "__main__":
 
     # Save evidence
     evidence_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), ".sisyphus", "evidence"
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".sisyphus", "evidence"
     )
     os.makedirs(evidence_dir, exist_ok=True)
     evidence_path = os.path.join(evidence_dir, "task-1-mock-smoke.txt")

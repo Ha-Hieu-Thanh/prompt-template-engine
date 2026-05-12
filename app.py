@@ -1,7 +1,11 @@
 import os
+import sys
 
 import dotenv
 import streamlit as st
+
+# Ensure the src/ package directory is on the path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
 dotenv.load_dotenv()
 

@@ -1,4 +1,4 @@
-from database import get_connection
+from prompt_template.database import get_connection
 
 
 def create_template(name, description, system_prompt, model, temperature, inputs):

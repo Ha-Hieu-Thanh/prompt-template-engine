@@ -1,3 +1,4 @@
+import os
 import re
 
 def replace_variables(prompt: str, values: dict) -> str:
@@ -38,5 +39,10 @@ summary = f"\n{passed}/{passed + failed} tests passed"
 print(summary)
 results.append(summary)
 
-with open(".sisyphus/evidence/task-2-variable-replacement.txt", "w") as f:
+evidence_dir = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".sisyphus", "evidence"
+)
+os.makedirs(evidence_dir, exist_ok=True)
+evidence_path = os.path.join(evidence_dir, "task-2-variable-replacement.txt")
+with open(evidence_path, "w") as f:
     f.write("\n".join(results))

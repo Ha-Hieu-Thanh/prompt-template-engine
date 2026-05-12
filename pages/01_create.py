@@ -1,6 +1,6 @@
 import streamlit as st
-from template_store import create_template, get_template, update_template
-from gemini_client import AVAILABLE_MODELS
+from prompt_template.template_store import create_template, get_template, update_template
+from prompt_template.gemini_client import AVAILABLE_MODELS
 
 st.set_page_config(page_title="Create Template", layout="wide")
 st.title("Create / Edit Template")

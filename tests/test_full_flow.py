@@ -9,8 +9,11 @@ import os
 import sys
 import re
 
+# Ensure the src/ package directory is on the path
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
 # --- Database override: shared in-memory before any other imports ---
-import database
+from prompt_template import database
 import sqlite3
 
 # Use a named shared in-memory database so all connections see the same data.
@@ -47,21 +50,21 @@ database.get_connection = _patched_get_connection
 _keeper_conn = sqlite3.connect(database.DATABASE_PATH, uri=True)
 _keeper_conn.row_factory = sqlite3.Row
 
-from database import init_db
-from template_store import (
+from prompt_template.database import init_db
+from prompt_template.template_store import (
     create_template,
     get_template,
     list_templates,
     update_template,
     delete_template,
 )
-from history_store import (
+from prompt_template.history_store import (
     save_execution,
     list_history,
     get_history_entry,
     delete_history,
 )
-from gemini_mock import generate, set_next_response, reset as mock_reset
+from prompt_template.gemini_mock import generate, set_next_response, reset as mock_reset
 
 # ---------------------------------------------------------------------------
 # Test harness
@@ -328,7 +331,7 @@ def main():
 
     # Save evidence
     evidence_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), ".sisyphus", "evidence"
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".sisyphus", "evidence"
     )
     os.makedirs(evidence_dir, exist_ok=True)
     evidence_path = os.path.join(evidence_dir, "task-3-full-flow.txt")

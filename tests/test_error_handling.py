@@ -12,9 +12,9 @@ Tests:
 import sys
 import os
 
-# Ensure we can import gemini_mock from the project root
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gemini_mock import generate, set_next_response, set_next_error, reset
+# Ensure the src/ package directory is on the path
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+from prompt_template.gemini_mock import generate, set_next_response, set_next_error, reset
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -214,7 +214,7 @@ print(output)
 # ── Save evidence ────────────────────────────────────────────────────────────
 
 evidence_dir = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), ".sisyphus", "evidence"
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".sisyphus", "evidence"
 )
 os.makedirs(evidence_dir, exist_ok=True)
 evidence_path = os.path.join(evidence_dir, "task-4-error-handling.txt")

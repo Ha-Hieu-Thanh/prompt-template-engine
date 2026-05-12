@@ -1,6 +1,6 @@
 import json
 
-from database import get_connection
+from prompt_template.database import get_connection
 
 
 def save_execution(template_id, template_name, inputs_dict, response_text, response_type, response_data, model, temperature):

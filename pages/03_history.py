@@ -1,6 +1,6 @@
 import streamlit as st
 import json
-from history_store import list_history, get_history_entry, delete_history
+from prompt_template.history_store import list_history, get_history_entry, delete_history
 
 st.set_page_config(page_title="Execution History", layout="wide")
 st.title("📜 Execution History")

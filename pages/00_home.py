@@ -1,5 +1,5 @@
 import streamlit as st
-from template_store import list_templates, delete_template
+from prompt_template.template_store import list_templates, delete_template
 
 st.set_page_config(page_title="Prompt Templates", layout="wide")
 

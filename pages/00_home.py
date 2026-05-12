@@ -3,6 +3,8 @@ from template_store import list_templates, delete_template
 
 st.set_page_config(page_title="Prompt Templates", layout="wide")
 
+st.markdown("<style>p{line-height:1.2}</style>", unsafe_allow_html=True)
+
 tcol, bcol = st.columns([3, 1])
 with tcol:
     st.title("📋 Prompt Templates")

@@ -6,8 +6,8 @@ st.set_page_config(page_title="Prompt Templates", layout="wide")
 st.markdown(
     "<style>"
     "p{line-height:1.2}"
-    "div[class*=\"HorizontalBlock\"]>div{border-left:2px solid #ccc!important}"
-    "div[class*=\"HorizontalBlock\"]>div:first-child{border-left:none!important}"
+    "div[data-testid=\"column\"]{border-left:1px solid rgba(0,0,0,0.12)!important}"
+    "div[data-testid=\"column\"]:first-child{border-left:none!important}"
     "</style>",
     unsafe_allow_html=True,
 )

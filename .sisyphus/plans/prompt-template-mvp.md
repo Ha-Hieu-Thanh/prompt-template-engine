@@ -360,7 +360,7 @@ Max Concurrent: 6 (Wave 1)
 
 ---
 
-- [ ] 4. template_store.py — Template CRUD
+- [x] 4. template_store.py — Template CRUD
 
   **What to do**:
   Create `template_store.py` with these functions:
@@ -453,7 +453,7 @@ Max Concurrent: 6 (Wave 1)
 
 ---
 
-- [ ] 5. history_store.py — Execution History
+- [x] 5. history_store.py — Execution History
 
   **What to do**:
   Create `history_store.py` with:
@@ -622,7 +622,7 @@ Max Concurrent: 6 (Wave 1)
 
 ---
 
-- [ ] 7. app.py — Home / Template List Page
+- [x] 7. app.py — Home / Template List Page
 
   **What to do**:
   Create `app.py` as the Streamlit entrypoint and home page.
@@ -682,7 +682,7 @@ Max Concurrent: 6 (Wave 1)
 
 ---
 
-- [ ] 8. pages/01_create.py — Create/Edit Template
+- [x] 8. pages/01_create.py — Create/Edit Template
 
   **What to do**:
   Create `pages/01_create.py` with a full template form.
@@ -771,7 +771,7 @@ Max Concurrent: 6 (Wave 1)
 
 ---
 
-- [ ] 9. pages/02_run.py — Run Template
+- [x] 9. pages/02_run.py — Run Template
 
   **What to do**:
   Create `pages/02_run.py` — the core execution page.
@@ -895,7 +895,7 @@ Max Concurrent: 6 (Wave 1)
 
 ---
 
-- [ ] 10. pages/03_history.py — Execution History
+- [x] 10. pages/03_history.py — Execution History
 
   **What to do**:
   Create `pages/03_history.py` to display past executions.

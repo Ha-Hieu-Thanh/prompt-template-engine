@@ -49,7 +49,7 @@ def init_db():
             model TEXT NOT NULL,
             temperature REAL NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (template_id) REFERENCES templates(id)
+            FOREIGN KEY (template_id) REFERENCES templates(id) ON DELETE CASCADE
         );
 
         CREATE INDEX IF NOT EXISTS idx_template_inputs_template ON template_inputs(template_id);

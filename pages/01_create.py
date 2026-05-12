@@ -202,4 +202,4 @@ if st.button("Save Template", type="primary"):
         for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
             st.session_state.pop(k, None)
         st.session_state.input_fields = []
-        st.switch_page("app.py")
+        st.switch_page("pages/00_home.py")

@@ -11,11 +11,12 @@ templates = list_templates()
 if not templates:
     st.info("No templates yet. Create your first template!")
     if st.button("+ Create New Template", type="primary"):
+        st.session_state.pop("_edit_tid", None)
         st.switch_page("pages/01_create.py")
     st.stop()
 
 for t in templates:
-    col1, col2, col3, col4 = st.columns([3, 2, 1, 1])
+    col1, col2, col3, col4 = st.columns([3, 2, 1, 2])
 
     with col1:
         st.write(f"**{t['name']}**")
@@ -32,7 +33,8 @@ for t in templates:
         if st.button("▶️ Run", key=f"run_{t['id']}"):
             st.switch_page("pages/02_run.py")
         if st.button("✏️ Edit", key=f"edit_{t['id']}"):
-            st.switch_page(f"pages/01_create.py?id={t['id']}")
+            st.session_state._edit_tid = t['id']
+            st.switch_page("pages/01_create.py")
 
     with st.popover("🗑️ Delete", key=f"del_{t['id']}"):
         st.warning(f"Delete template '{t['name']}'? This also removes execution history.")

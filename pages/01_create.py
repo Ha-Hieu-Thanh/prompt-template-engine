@@ -5,7 +5,9 @@ from gemini_client import AVAILABLE_MODELS
 st.set_page_config(page_title="Create Template", layout="wide")
 st.title("Create / Edit Template")
 
-template_id = st.query_params.get("id")
+# Template ID is passed via session_state by the Edit button in app.py.
+# Must read BEFORE the first rerun trigger so is_edit remains stable.
+template_id = st.session_state.get("_edit_tid")
 is_edit = template_id is not None
 
 if "input_fields" not in st.session_state:
@@ -175,6 +177,7 @@ if st.button("Save Template", type="primary"):
             })
 
         if is_edit:
+            st.session_state.pop("_edit_tid", None)
             update_template(
                 int(template_id),
                 name.strip(),
@@ -196,6 +199,8 @@ if st.button("Save Template", type="primary"):
             )
             st.success("Template created!")
 
-        st.session_state._loaded = False
+        # Clear all template editing state so it doesn't leak into future Create visits
+        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
+            st.session_state.pop(k, None)
         st.session_state.input_fields = []
         st.switch_page("app.py")

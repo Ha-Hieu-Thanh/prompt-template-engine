@@ -34,17 +34,17 @@ end = start + PAGE_SIZE
 page_templates = templates[start:end]
 
 # Table header
-hdr = st.columns([3, 4, 2, 3])
+hdr = st.columns([3, 4, 2, 2])
 hdr[0].markdown("**Name**")
 hdr[1].markdown("**Description**")
 hdr[2].markdown("**Model**")
-hdr[3].markdown("**Actions**")
+hdr[3].markdown("")
 
 st.divider()
 
 # Table rows
 for t in page_templates:
-    col1, col2, col3, col4 = st.columns([3, 4, 2, 3])
+    col1, col2, col3, col4 = st.columns([3, 4, 2, 2])
 
     with col1:
         st.write(f"**{t['name']}**")
@@ -57,7 +57,7 @@ for t in page_templates:
         st.write(t['model'])
 
     with col4:
-        acol1, acol2, acol3 = st.columns(3, gap="small")
+        acol1, acol2, acol3, _ = st.columns([1, 1, 1, 5], gap="small")
         with acol1:
             if st.button("▶️", key=f"run_{t['id']}"):
                 st.switch_page("pages/02_run.py")

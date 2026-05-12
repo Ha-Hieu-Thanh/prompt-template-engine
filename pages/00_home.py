@@ -3,7 +3,14 @@ from template_store import list_templates, delete_template
 
 st.set_page_config(page_title="Prompt Templates", layout="wide")
 
-st.markdown("<style>p{line-height:1.2}</style>", unsafe_allow_html=True)
+st.markdown(
+    "<style>"
+    "p{line-height:1.2}"
+    "[data-testid=\"column\"]{border-right:1px solid #ddd;padding:0 8px!important}"
+    "[data-testid=\"column\"]:last-child{border-right:none}"
+    "</style>",
+    unsafe_allow_html=True,
+)
 
 tcol, bcol = st.columns([3, 1])
 with tcol:

@@ -3,6 +3,16 @@ from template_store import list_templates, delete_template
 
 st.set_page_config(page_title="Prompt Templates", layout="wide")
 
+# Tighten row heights to fit content
+st.markdown("""
+<style>
+.element-container { margin: 0 !important; padding: 0 !important; }
+p { margin-bottom: 0 !important; }
+.stCaption { padding-top: 0 !important; }
+[data-testid="column"] > div { line-height: 1.3 !important; }
+</style>
+""", unsafe_allow_html=True)
+
 tcol, bcol = st.columns([3, 1])
 with tcol:
     st.title("📋 Prompt Templates")

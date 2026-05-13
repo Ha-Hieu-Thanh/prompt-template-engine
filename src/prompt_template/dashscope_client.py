@@ -1,17 +1,16 @@
 """DashScope native SDK client wrapper for prompt-template.
 
-Provides:
-- get_client(): Validates the API key is configured
-- AVAILABLE_MODELS: List of supported DashScope models (text + image)
-- generate(): Generate content using text or image models
+Model-to-endpoint routing:
+  Text models  (qwen-max, qwen-plus, etc.) → Generation.call()
+  Image models (qwen-image-2.0, etc.)      → MultiModalConversation.call()
+  Multimodal   (qwen3.6-*, qwen3-vl-*, etc.) → MultiModalConversation.call()
 
-Text models (qwen-max, qwen-plus, etc.) use dashscope.Generation.call().
-Image models (qwen-image-2.0, qwen-image-2.0-pro) use
-dashscope.MultiModalConversation.call() because the visual-generation
-endpoint uses a messages-based chat format rather than the simpler
-ImageSynthesis prompt API.
+DashScope enforces strict model-to-endpoint matching — using the wrong
+endpoint produces "url error, please check url!".
 """
 
+import base64
+import mimetypes
 import os
 import time
 from http import HTTPStatus
@@ -25,21 +24,42 @@ from prompt_template.logger import get_api_logger
 dotenv.load_dotenv()
 
 AVAILABLE_MODELS = [
-    # Latest generation
-    {"id": "qwen3.6-plus",  "label": "Qwen 3.6 Plus — latest generation flagship"},
-    {"id": "qwen3.6-flash", "label": "Qwen 3.6 Flash — latest, fast & efficient"},
-    # Stable generation
-    {"id": "qwen-max",      "label": "Qwen Max — most capable stable model"},
-    {"id": "qwen-plus",     "label": "Qwen Plus — balanced quality and speed"},
-    {"id": "qwen-flash",    "label": "Qwen Flash — fast, cost-efficient"},
-    {"id": "qwen-turbo",    "label": "Qwen Turbo — fastest inference"},
-    {"id": "qwq-plus",      "label": "QWQ Plus — reasoning model"},
-    # Image generation models
-    {"id": "qwen-image-2.0",     "label": "Qwen Image 2.0 — text-to-image generation"},
-    {"id": "qwen-image-2.0-pro", "label": "Qwen Image 2.0 Pro — enhanced quality"},
+    # Latest generation — multimodal (MultiModalConversation)
+    {"id": "qwen3.6-max-preview", "label": "Qwen 3.6 Max Preview — latest multimodal flagship"},
+    {"id": "qwen3.6-plus",        "label": "Qwen 3.6 Plus — latest generation flagship"},
+    {"id": "qwen3.6-flash",       "label": "Qwen 3.6 Flash — latest, fast & efficient"},
+    {"id": "qwen3.5-omni-plus",   "label": "Qwen 3.5 Omni Plus — multimodal vision & audio"},
+    # Stable generation — plain text (Generation.call)
+    {"id": "qwen-max",            "label": "Qwen Max — most capable stable model"},
+    {"id": "qwen-plus",           "label": "Qwen Plus — balanced quality and speed"},
+    {"id": "qwen-flash",          "label": "Qwen Flash — fast, cost-efficient"},
+    {"id": "qwen-turbo",          "label": "Qwen Turbo — fastest inference"},
+    {"id": "qwq-plus",            "label": "QWQ Plus — reasoning model"},
+    # Third-party text models (Generation.call)
+    {"id": "deepseek-v4-pro",     "label": "DeepSeek V4 Pro — powerful third-party text model"},
+    {"id": "deepseek-v4-flash",   "label": "DeepSeek V4 Flash — fast third-party text model"},
+    {"id": "kimi-k2.6",           "label": "Kimi K2.6 — third-party text model"},
+    {"id": "glm-5.1",             "label": "GLM 5.1 — third-party text model"},
+    {"id": "MiniMax-M2.5",        "label": "MiniMax M2.5 — third-party text model"},
+    # Image generation (MultiModalConversation)
+    {"id": "qwen-image-2.0",      "label": "Qwen Image 2.0 — text-to-image generation"},
+    {"id": "qwen-image-2.0-pro",  "label": "Qwen Image 2.0 Pro — enhanced quality"},
+    {"id": "wan2.7-image-pro",    "label": "Wan 2.7 Image Pro — text-to-image generation"},
+    # Vision-language (MultiModalConversation)
+    {"id": "qwen3-vl-flash",      "label": "qwen3-vl-flash"},
 ]
 
-_IMAGE_MODELS = frozenset({"qwen-image-2.0", "qwen-image-2.0-pro"})
+# Models that MUST use Generation.call() — plain text endpoint
+_TEXT_MODELS = frozenset({
+    "qwen-max", "qwen-plus", "qwen-flash", "qwen-turbo", "qwq-plus",
+    "deepseek-v4-pro", "deepseek-v4-flash",
+    "kimi-k2.6", "glm-5.1", "MiniMax-M2.5",
+})
+# Models that MUST use MultiModalConversation.call() — image generation
+_IMAGE_MODELS = frozenset({
+    "qwen-image-2.0", "qwen-image-2.0-pro", "wan2.7-image-pro",
+})
+# Everything else (qwen3.6-*, qwen3-vl-*) → MultiModalConversation.call()
 
 
 def get_client():
@@ -69,18 +89,22 @@ def get_client():
     return "dashscope"
 
 
+def _encode_image(file_path):
+    """Read an image file and return a base64 data URI string."""
+    with open(file_path, "rb") as f:
+        data = f.read()
+    mime_type, _ = mimetypes.guess_type(file_path)
+    if not mime_type:
+        mime_type = "image/png"
+    b64 = base64.b64encode(data).decode("utf-8")
+    return f"data:{mime_type};base64,{b64}"
+
+
 def _build_user_content(user_prompt, files=None):
-    """Embed file contents directly into the user prompt string.
+    """Embed file contents into the user prompt string (for Generation.call).
 
-    DashScope Generation.call() uses a simple string content field,
-    so files are inlined as text rather than sent via content parts.
-
-    Args:
-        user_prompt: The original user message text.
-        files: Optional list of file paths (strings or Path objects).
-
-    Returns:
-        str: User prompt with file contents appended.
+    Generation.call() uses simple string content — files are inlined
+    as text rather than sent via content parts.
     """
     if not files:
         return user_prompt
@@ -88,28 +112,31 @@ def _build_user_content(user_prompt, files=None):
     parts = [user_prompt]
     for file_path in files:
         file_path = str(file_path)
-        try:
-            with open(file_path, "rb") as f:
-                raw = f.read()
-            text = raw.decode("utf-8")
-            parts.append(
-                f"\n\n[Attached file: {os.path.basename(file_path)}]\n"
-                f"```\n{text}\n```"
-            )
-        except UnicodeDecodeError:
-            parts.append(
-                f"\n\n[Attached file: {os.path.basename(file_path)}"
-                f" (binary, could not embed as text)]"
-            )
+        if file_path.lower().endswith(
+            (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+        ):
+            data_uri = _encode_image(file_path)
+            parts.append(f"\n\n[Attached image: {os.path.basename(file_path)}]\n{data_uri[:80]}...")
+        else:
+            try:
+                with open(file_path, "rb") as f:
+                    raw = f.read()
+                text = raw.decode("utf-8")
+                parts.append(
+                    f"\n\n[Attached file: {os.path.basename(file_path)}]\n"
+                    f"```\n{text}\n```"
+                )
+            except UnicodeDecodeError:
+                parts.append(
+                    f"\n\n[Attached file: {os.path.basename(file_path)}"
+                    f" (binary, could not embed as text)]"
+                )
 
     return "\n".join(parts)
 
 
 def _parse_text_response(response):
-    """Extract text from a DashScope Generation.call() response.
-
-    Args:
-        response: DashScope Generation response object.
+    """Extract text from a Generation.call() response (string content).
 
     Returns:
         str: Extracted text, or an error/diagnostic message.
@@ -138,45 +165,30 @@ def _parse_text_response(response):
         return f"[Failed to parse text response: {e}]"
 
 
-def _parse_image_response(response):
-    """Extract image URL from a DashScope MultiModalConversation response.
+def _parse_multimodal_response(response, is_image):
+    """Parse a MultiModalConversation response into (text, type, data).
 
-    Args:
-        response: DashScope MultiModalConversation response object.
+    Response content is always a list of dicts when non-empty:
+      text:  [{"text": "..."}]
+      image: [{"image": "https://..."}]
 
     Returns:
-        tuple: (display_text, response_type, response_data)
-            - display_text: Human-readable message
-            - response_type: "image"
-            - response_data: Image URL string
+        tuple: (response_text, response_type, response_data)
     """
     try:
-        output = response.output
-        if isinstance(output, dict):
-            choices = output.get("choices", [])
-        else:
-            choices = getattr(output, "choices", [])
-
+        choices = response.output.choices
         if not choices:
-            return "[Image model returned no choices]", "text", ""
+            msg = "[Image model returned no choices]" if is_image else "[Model returned no choices]"
+            return msg, "text", ""
 
         choice = choices[0]
-        if isinstance(choice, dict):
-            msg = choice.get("message", {})
-            content_list = msg.get("content", [])
-        else:
-            msg = getattr(choice, "message", None)
-            if msg is None:
-                return "[Image model response missing message]", "text", ""
-            content_list = (
-                msg.get("content", [])
-                if isinstance(msg, dict)
-                else getattr(msg, "content", [])
-            )
-
+        content_list = choice.message.content
+        if content_list is None:
+            return "[Model returned null content]", "text", ""
         if not isinstance(content_list, list):
             content_list = [content_list]
 
+        response_text = ""
         for item in content_list:
             if isinstance(item, dict):
                 if "image" in item:
@@ -185,19 +197,28 @@ def _parse_image_response(response):
                         display = f"[Generated image: {img_url[:80]}...]"
                         return display, "image", img_url
                 if "text" in item and item["text"]:
-                    return item["text"], "text", ""
+                    response_text = item["text"]
 
-        return str(content_list), "text", ""
+        if not is_image:
+            finish_reason = getattr(choice, "finish_reason", None)
+            if finish_reason == "length" and response_text:
+                response_text += "\n\n[Response truncated due to token limit]"
 
-    except (AttributeError, KeyError, TypeError, IndexError) as e:
-        return f"[Failed to parse image response: {e}]", "text", ""
+        if not response_text:
+            return str(content_list), "text", ""
+        return response_text, "text", ""
+
+    except (AttributeError, IndexError, TypeError) as e:
+        prefix = "image" if is_image else "text"
+        return f"[Failed to parse {prefix} response: {e}]", "text", ""
 
 
 def generate(system_prompt, user_prompt, model, temperature, files=None):
     """Generate content using the DashScope native SDK.
 
-    Routes to Generation.call() for text models and
-    MultiModalConversation.call() for image generation models.
+    Routes text models to Generation.call() and multimodal/image models
+    to MultiModalConversation.call() to match DashScope's strict
+    model-to-endpoint requirements.
 
     Args:
         system_prompt: System-level instruction for the model.
@@ -226,29 +247,12 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
         model, temperature, len(user_prompt), file_count,
     )
 
+    is_text = model in _TEXT_MODELS
     is_image = model in _IMAGE_MODELS
     t0 = time.time()
 
     try:
-        if is_image:
-            # Image APIs don't support a system role; merge into user message
-            combined = (
-                f"{system_prompt}\n\n---\n\n{user_prompt}"
-                if system_prompt
-                else user_prompt
-            )
-            messages = [
-                {
-                    "role": "user",
-                    "content": [{"text": combined}],
-                }
-            ]
-            response = MultiModalConversation.call(
-                api_key=os.getenv("API_KEY"),
-                model=model,
-                messages=messages,
-            )
-        else:
+        if is_text:
             user_content = _build_user_content(user_prompt, files)
             messages = [
                 {
@@ -266,6 +270,48 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                 result_format="message",
                 temperature=temperature,
             )
+        else:
+            # All multimodal / image-generation models use a single user
+            # message with content parts — no separate system role.
+            combined = (
+                f"{system_prompt}\n\n---\n\n{user_prompt}"
+                if system_prompt
+                else user_prompt
+            )
+            user_parts = [{"text": combined}]
+            if files:
+                for file_path in files:
+                    file_path = str(file_path)
+                    if file_path.lower().endswith(
+                        (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+                    ):
+                        user_parts.append({"image": _encode_image(file_path)})
+                    else:
+                        try:
+                            with open(file_path, "rb") as f:
+                                raw = f.read()
+                            text_content = raw.decode("utf-8")
+                            user_parts.append({
+                                "text": (
+                                    f"\n[Attached file: {os.path.basename(file_path)}]\n"
+                                    f"```\n{text_content}\n```"
+                                ),
+                            })
+                        except UnicodeDecodeError:
+                            user_parts.append({
+                                "text": (
+                                    f"\n[Attached file: {os.path.basename(file_path)}"
+                                    f" (binary, could not embed as text)]"
+                                ),
+                            })
+
+            messages = [{"role": "user", "content": user_parts}]
+
+            response = MultiModalConversation.call(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+            )
     except Exception as e:
         elapsed = time.time() - t0
         log.error(
@@ -279,7 +325,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
     response_text = ""
     response_type = "text"
     response_data = ""
-    log.info(f"Response = {response}")
+
     if response.status_code != HTTPStatus.OK:
         error_msg = (
             getattr(response, "message", None)
@@ -291,10 +337,10 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             model, response.status_code, error_msg,
         )
     else:
-        if is_image:
-            response_text, response_type, response_data = _parse_image_response(response)
-        else:
+        if is_text:
             response_text = _parse_text_response(response)
+        else:
+            response_text, response_type, response_data = _parse_multimodal_response(response, is_image)
 
     log.info(
         "DashScope generate() OK | model=%s | elapsed=%.2fs | "

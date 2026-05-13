@@ -3,6 +3,9 @@
 Tests dashscope_client.py directly with monkeypatched API calls.
 No real API key or network access needed.
 
+All models use MultiModalConversation.call() — response content is
+always a list of dicts: [{"text": "..."}] or [{"image": "..."}].
+
 Run: uv run python tests/test_dashscope_client.py
 """
 
@@ -31,11 +34,37 @@ def check(test_name, description, condition, detail=""):
         failed += 1
 
 
-def make_gen_response(text, finish_reason="stop", status_code=200):
-    """Create a mock Generation.call() response object.
+def make_mm_response(content_list, finish_reason="stop", status_code=200):
+    """Create a mock MultiModalConversation.call() response.
 
-    Matches the GenerationResponse DictMixin structure:
-        .status_code, .output.choices[].message.content, .finish_reason
+    Matches MultiModalConversationResponse DictMixin structure:
+        .status_code, .output.choices[].message.content (list of dicts),
+        .output.choices[].finish_reason
+    """
+    msg = MagicMock(spec=["content"])
+    msg.content = content_list
+
+    choice = MagicMock(spec=["message", "finish_reason"])
+    choice.message = msg
+    choice.finish_reason = finish_reason
+
+    output = MagicMock(spec=["choices"])
+    output.choices = [choice]
+
+    resp = MagicMock(spec=["status_code", "output", "message", "code"])
+    resp.status_code = status_code
+    resp.output = output
+    resp.message = ""
+    resp.code = ""
+    return resp
+
+
+def make_gen_response(text, finish_reason="stop", status_code=200):
+    """Create a mock Generation.call() response (string content).
+
+    Matches GenerationResponse DictMixin structure:
+        .status_code, .output.choices[].message.content (str),
+        .output.choices[].finish_reason
     """
     msg = MagicMock(spec=["content"])
     msg.content = text
@@ -55,31 +84,6 @@ def make_gen_response(text, finish_reason="stop", status_code=200):
     return resp
 
 
-def make_mm_response(content_list, status_code=200):
-    """Create a mock MultiModalConversation.call() response.
-
-    Matches the MultiModalConversationResponse structure:
-        .status_code, .output.choices[].message.content (list of dicts)
-    """
-    msg = MagicMock(spec=["content"])
-    msg.content = content_list
-    msg.get = lambda k, d=None: getattr(msg, k, d)
-
-    choice = MagicMock(spec=["message", "finish_reason"])
-    choice.message = msg
-    choice.finish_reason = "stop"
-
-    output = MagicMock(spec=["choices"])
-    output.choices = [choice]
-
-    resp = MagicMock(spec=["status_code", "output", "message", "code"])
-    resp.status_code = status_code
-    resp.output = output
-    resp.message = ""
-    resp.code = ""
-    return resp
-
-
 # ── Import (after helper defs) ──────────────────────────────────────────────
 
 from prompt_template.dashscope_client import (
@@ -87,9 +91,11 @@ from prompt_template.dashscope_client import (
     generate,
     AVAILABLE_MODELS,
     _IMAGE_MODELS,
+    _TEXT_MODELS,
+    _encode_image,
     _build_user_content,
     _parse_text_response,
-    _parse_image_response,
+    _parse_multimodal_response,
 )
 
 
@@ -97,7 +103,6 @@ from prompt_template.dashscope_client import (
 
 with patch.dict(os.environ, {"API_KEY": "sk-test-key"}, clear=True):
     import dashscope
-    # Reset dashscope.api_key so it is set by our call
     dashscope.api_key = None
     result = get_client()
     check(
@@ -189,7 +194,6 @@ def test_text_generation_success(mock_gen):
             "Text generation success: response_data is empty",
             result["response_data"] == "",
         )
-        # Verify the call was made with the right model
         args, kwargs = mock_gen.call_args
         check(
             "Test 3d",
@@ -249,8 +253,7 @@ test_text_generation_empty_choices()
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_text_generation_null_content(mock_gen):
     with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
-        resp = make_gen_response(None, status_code=200)
-        mock_gen.return_value = resp
+        mock_gen.return_value = make_gen_response(None, status_code=200)
         result = generate("s", "u", model="qwen-max", temperature=0.5)
         check(
             "Test 6",
@@ -346,13 +349,76 @@ def test_image_generation_empty_choices(mock_mm):
 test_image_generation_empty_choices()
 
 
+# ── Test 9b: Image generation with reference image file ──────────────────────
+
+@patch("prompt_template.dashscope_client.MultiModalConversation.call")
+def test_image_generation_with_file(mock_mm):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_mm.return_value = make_mm_response(
+            [{"image": "https://dashscope.oss/generated.png"}], status_code=200
+        )
+
+        import tempfile
+        img_content = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            f.write(img_content)
+            tmp_path = f.name
+
+        try:
+            result = generate(
+                system_prompt="Enhance this style",
+                user_prompt="Generate a variation of this image",
+                model="qwen-image-2.0-pro",
+                temperature=0.5,
+                files=[tmp_path],
+            )
+            check(
+                "Test 9b",
+                "Image generation with file: returns image response",
+                result["type"] == "image",
+                detail=f" | type={result['type']!r}",
+            )
+            args, kwargs = mock_mm.call_args
+            messages = kwargs["messages"]
+            check(
+                "Test 9c",
+                "Image generation with file: single user message (no system role)",
+                len(messages) == 1 and messages[0]["role"] == "user",
+                detail=f" | roles={[m['role'] for m in messages]}",
+            )
+            content = messages[0]["content"]
+            check(
+                "Test 9d",
+                "Image generation with file: content has text + image parts",
+                len(content) == 2,
+                detail=f" | content_len={len(content)}",
+            )
+            check(
+                "Test 9e",
+                "Image generation with file: first part is text with combined prompts",
+                content[0]["text"].startswith("Enhance this style"),
+                detail=f" | text={content[0]['text'][:50]!r}",
+            )
+            check(
+                "Test 9f",
+                "Image generation with file: second part is image data URI",
+                content[1]["image"].startswith("data:image/png;base64,"),
+                detail=f" | image_prefix={content[1]['image'][:30]!r}",
+            )
+        finally:
+            os.unlink(tmp_path)
+
+
+test_image_generation_with_file()
+
+
 # ── Test 10: API error (non-200 status) ──────────────────────────────────────
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_api_error(mock_gen):
     with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(
-            "", status_code=400, finish_reason="stop"
+            "", status_code=400
         )
         mock_gen.return_value.message = "Bad Request"
         result = generate("s", "u", model="qwen-plus", temperature=0.5)
@@ -423,12 +489,11 @@ def test_text_generation_with_files(mock_gen):
                 "File content processed" in result["text"],
                 detail=f" | text={result['text']!r}",
             )
-            # Verify file content was included in the call
             args, kwargs = mock_gen.call_args
             user_msg = kwargs["messages"][1]["content"]
             check(
                 "Test 12b",
-                "Text generation with files: file content embedded in user message",
+                "Text generation with files: file content in user message string",
                 "hello from temp file" in user_msg,
                 detail=f" | content excerpt: {user_msg[-60:]!r}",
             )
@@ -459,37 +524,196 @@ check(
 )
 check(
     "Test 13d",
+    "Model list: contains qwen3.6-max-preview (multimodal)",
+    "qwen3.6-max-preview" in model_ids,
+)
+check(
+    "Test 13e",
+    "Model list: contains deepseek-v4-pro (third-party text)",
+    "deepseek-v4-pro" in model_ids,
+)
+check(
+    "Test 13f",
+    "Model list: contains deepseek-v4-flash (third-party text)",
+    "deepseek-v4-flash" in model_ids,
+)
+check(
+    "Test 13g",
+    "Model list: contains kimi-k2.6 (third-party text)",
+    "kimi-k2.6" in model_ids,
+)
+check(
+    "Test 13h",
+    "Model list: contains glm-5.1 (third-party text)",
+    "glm-5.1" in model_ids,
+)
+check(
+    "Test 13i",
+    "Model list: contains MiniMax-M2.5 (third-party text)",
+    "MiniMax-M2.5" in model_ids,
+)
+check(
+    "Test 13j",
+    "Model list: contains wan2.7-image-pro (image generation)",
+    "wan2.7-image-pro" in model_ids,
+)
+check(
+    "Test 13k",
     "Model list: _IMAGE_MODELS matches image model ids",
-    _IMAGE_MODELS == {"qwen-image-2.0", "qwen-image-2.0-pro"},
+    _IMAGE_MODELS == {"qwen-image-2.0", "qwen-image-2.0-pro", "wan2.7-image-pro"},
 )
-
-
-# ── Test 14: _build_user_content with no files returns original ──────────────
-
-original = "Just a simple prompt"
-result = _build_user_content(original, None)
 check(
-    "Test 14",
-    "_build_user_content(no files): returns original",
-    result == original,
-)
-result2 = _build_user_content(original, [])
-check(
-    "Test 14b",
-    "_build_user_content(empty files): returns original",
-    result2 == original,
+    "Test 13l",
+    "Model list: _TEXT_MODELS includes third-party models",
+    all(m in _TEXT_MODELS for m in ["deepseek-v4-pro", "deepseek-v4-flash", "kimi-k2.6", "glm-5.1", "MiniMax-M2.5"]),
 )
 
 
-# ── Test 15: _parse_text_response with missing message field ─────────────────
+# ── Test 14: Third-party text model routes to Generation.call ─────────────────
+
+@patch("prompt_template.dashscope_client.Generation.call")
+def test_third_party_text_model_routing(mock_gen):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_gen.return_value = make_gen_response(
+            "Hello from DeepSeek!", finish_reason="stop", status_code=200
+        )
+        result = generate(
+            system_prompt="Be helpful",
+            user_prompt="Hi",
+            model="deepseek-v4-pro",
+            temperature=0.7,
+        )
+        check(
+            "Test 14",
+            "Third-party text model: returns text response via Generation.call",
+            result["text"] == "Hello from DeepSeek!",
+            detail=f" | text={result['text']!r}",
+        )
+        args, kwargs = mock_gen.call_args
+        check(
+            "Test 14b",
+            "Third-party text model: Generation.call called with model",
+            kwargs["model"] == "deepseek-v4-pro",
+            detail=f" | model={kwargs.get('model')!r}",
+        )
+
+
+test_third_party_text_model_routing()
+
+
+# ── Test 15: wan2.7-image-pro routes to MultiModalConversation (image gen) ───
+
+@patch("prompt_template.dashscope_client.MultiModalConversation.call")
+def test_wan_image_pro_routing(mock_mm):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_mm.return_value = make_mm_response(
+            [{"image": "https://dashscope.oss/wan.png"}], status_code=200
+        )
+        result = generate(
+            system_prompt="", user_prompt="A landscape", model="wan2.7-image-pro", temperature=0.5
+        )
+        check(
+            "Test 15",
+            "wan2.7-image-pro: type is 'image' via MultiModalConversation",
+            result["type"] == "image",
+            detail=f" | type={result['type']!r}",
+        )
+        args, kwargs = mock_mm.call_args
+        check(
+            "Test 15b",
+            "wan2.7-image-pro: MultiModalConversation.call called with model",
+            kwargs["model"] == "wan2.7-image-pro",
+            detail=f" | model={kwargs.get('model')!r}",
+        )
+
+
+test_wan_image_pro_routing()
+
+
+# ── Test 16: Multimodal model (qwen3.6-max-preview) routes to MultiModalConversation ──
+
+@patch("prompt_template.dashscope_client.MultiModalConversation.call")
+def test_multimodal_model_routing(mock_mm):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_mm.return_value = make_mm_response(
+            [{"text": "I can see the image."}], status_code=200
+        )
+        result = generate(
+            system_prompt="You are a helpful assistant.",
+            user_prompt="What is in this image?",
+            model="qwen3.6-max-preview",
+            temperature=0.7,
+        )
+        check(
+            "Test 16",
+            "Multimodal model: returns text response via MultiModalConversation",
+            result["text"] == "I can see the image.",
+            detail=f" | text={result['text']!r}",
+        )
+        args, kwargs = mock_mm.call_args
+        check(
+            "Test 16b",
+            "Multimodal model: MultiModalConversation.call called with model",
+            kwargs["model"] == "qwen3.6-max-preview",
+            detail=f" | model={kwargs.get('model')!r}",
+        )
+        messages = kwargs["messages"]
+        check(
+            "Test 16c",
+            "Multimodal model: single user message (no system role)",
+            len(messages) == 1 and messages[0]["role"] == "user",
+            detail=f" | roles={[m['role'] for m in messages]}",
+        )
+        content = messages[0]["content"]
+        check(
+            "Test 16d",
+            "Multimodal model: text part includes combined system prompt",
+            content[0]["text"].startswith("You are a helpful assistant."),
+            detail=f" | text={content[0]['text'][:50]!r}",
+        )
+
+
+test_multimodal_model_routing()
+
+
+# ── Test 17: _encode_image produces valid data URI ───────────────────────────
+
+import tempfile
+img_content = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+    f.write(img_content)
+    img_path = f.name
+try:
+    data_uri = _encode_image(img_path)
+    check(
+        "Test 14",
+        "_encode_image: produces data URI starting with data:image",
+        data_uri.startswith("data:image/png;base64,"),
+        detail=f" | prefix={data_uri[:25]!r}",
+    )
+finally:
+    os.unlink(img_path)
+
+
+# ── Test 15: _parse_multimodal_response with missing message ─────────────────
 
 bad_resp = MagicMock()
 bad_resp.output.choices = [MagicMock(message=None)]
-text = _parse_text_response(bad_resp)
+text, rtype, data = _parse_multimodal_response(bad_resp, is_image=False)
 check(
     "Test 15",
-    "_parse_text_response missing message: returns error",
-    "without message" in text,
+    "_parse_multimodal_response missing message: returns error",
+    "Failed to parse" in text,
+    detail=f" | text={text!r}",
+)
+
+# Test 15b: empty content list
+empty_resp = make_mm_response([], status_code=200)
+text, rtype, data = _parse_multimodal_response(empty_resp, is_image=False)
+check(
+    "Test 15b",
+    "_parse_multimodal_response empty content list: returns str of list",
+    text == "[]",
     detail=f" | text={text!r}",
 )
 

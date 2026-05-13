@@ -24,6 +24,10 @@ AVAILABLE_MODELS = [
     # Preview models
     {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview — next-gen advanced reasoning"},
     {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview — next-gen frontier performance"},
+    # Image generation models
+    {"id": "gemini-2.5-flash-image",       "label": "Gemini 2.5 Flash Image — text-to-image generation"},
+    {"id": "gemini-3.1-flash-image-preview","label": "Gemini 3.1 Flash Image Preview — text-to-image generation"},
+    {"id": "gemini-3-pro-image-preview",   "label": "Gemini 3 Pro Preview Image — text-to-image generation"},
 ]
 
 DEFAULT_TEXT_RESPONSE = {

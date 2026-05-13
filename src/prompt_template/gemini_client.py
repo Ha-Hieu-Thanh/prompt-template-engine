@@ -5,6 +5,7 @@ Provides:
 - AVAILABLE_MODELS: List of supported Gemini models
 - generate(): Generate content with text, image, and file inputs
 """
+import base64
 import mimetypes
 import os
 import sys
@@ -32,7 +33,14 @@ AVAILABLE_MODELS = [
     {"id": "gemini-3.1-flash-tts-preview", "label": "gemini-3.1-flash-tts-preview"},
     {"id": "gemini-3.1-pro-preview","label": "Gemini 3.1 Pro Preview — next-gen advanced reasoning"},
     {"id": "gemini-3-flash-preview","label": "Gemini 3 Flash Preview — next-gen frontier performance"},
-]  
+]
+
+# Models that generate images (require response_modalities config)
+_IMAGE_MODELS = frozenset({
+    "gemini-2.5-flash-image",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3-pro-image-preview",
+})
 
 
 def get_client():
@@ -115,13 +123,17 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
 
     t0 = time.time()
     try:
+        config_kwargs = {
+            "system_instruction": system_prompt,
+            "temperature": temperature,
+        }
+        if model in _IMAGE_MODELS:
+            config_kwargs["response_modalities"] = ["TEXT", "IMAGE"]
+
         response = client.models.generate_content(
             model=model,
             contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=temperature,
-            ),
+            config=types.GenerateContentConfig(**config_kwargs),
         )
     except Exception as e:
         elapsed = time.time() - t0
@@ -168,7 +180,12 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                         mt = part.inline_data.mime_type
                         if mt.startswith("image/"):
                             response_type = "image"
-                            response_data = mt
+                            raw = part.inline_data.data
+                            if isinstance(raw, bytes):
+                                b64 = base64.b64encode(raw).decode("utf-8")
+                                response_data = f"data:{mt};base64,{b64}"
+                            else:
+                                response_data = str(mt)
                             break
                         elif mt.startswith("video/"):
                             response_type = "video"

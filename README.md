@@ -33,7 +33,7 @@ Open `http://localhost:8501` in your browser.
 
 3. Add your API key to `.env`:
    ```
-   GEMINI_API_KEY=your_key_here
+   API_KEY=your_api_key_here
    ```
 
    Optionally set an `APP_PASSWORD` to password-protect the entire app.

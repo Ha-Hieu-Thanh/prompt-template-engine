@@ -8,5 +8,6 @@ uploads/*.jpg
 *.db
 .DS_Store
 .sisyphus/
+logs/
 
 *.egg-info/

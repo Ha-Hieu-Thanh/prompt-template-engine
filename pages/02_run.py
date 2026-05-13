@@ -6,7 +6,7 @@ import re
 
 import streamlit as st
 
-from prompt_template.gemini_client import generate
+from prompt_template.llm_client import generate
 from prompt_template.history_store import save_execution
 from prompt_template.template_store import get_template, list_templates
 
@@ -168,9 +168,12 @@ if st.button("🚀 Run", type="primary"):
                 if result["type"] == "text":
                     st.markdown(result["text"])
                 elif result["type"] == "image":
-                    st.image(result["text"])
+                    img_src = result.get("response_data") or result["text"]
+                    st.image(img_src)
                 elif result["type"] == "video":
                     st.video(result["text"])
+                elif result["type"] == "audio":
+                    st.audio(result["text"])
                 else:
                     st.text(result["text"])
 

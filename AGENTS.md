@@ -7,7 +7,7 @@ uv sync                        # install dependencies
 uv run -m streamlit run app.py    # launch the app
 ```
 
-`.env` requires `GEMINI_API_KEY`. Optional `APP_PASSWORD` gates the entire app.
+`.env` requires `API_KEY`. Optional `APP_PASSWORD` gates the entire app.
 
 ## Stack
 

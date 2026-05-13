@@ -8,12 +8,15 @@ Provides:
 import mimetypes
 import os
 import sys
+import time
 from pathlib import Path
 
 import dotenv
 from PIL import Image
 from google import genai
 from google.genai import types
+
+from prompt_template.logger import get_api_logger
 
 dotenv.load_dotenv()
 
@@ -24,27 +27,30 @@ AVAILABLE_MODELS = [
     {"id": "gemini-2.5-flash-lite","label": "Gemini 2.5 Flash-Lite — fastest, cheapest (Stable)"},
     {"id": "gemini-3.1-flash-lite","label": "Gemini 3.1 Flash-Lite — next-gen budget (Stable)"},
     # Preview models
+    {"id": "gemini-3.1-flash-image-preview", "label": "gemini-3.1-flash-image-preview"},
+    {"id": "gemini-2.5-flash-image", "label": "gemini-2.5-flash-image"},
+    {"id": "gemini-3.1-flash-tts-preview", "label": "gemini-3.1-flash-tts-preview"},
     {"id": "gemini-3.1-pro-preview","label": "Gemini 3.1 Pro Preview — next-gen advanced reasoning"},
     {"id": "gemini-3-flash-preview","label": "Gemini 3 Flash Preview — next-gen frontier performance"},
-]
+]  
 
 
 def get_client():
     """Create and return a Gemini API client.
 
-    Reads GEMINI_API_KEY from environment (via python-dotenv).
+    Reads API_KEY from environment (via python-dotenv).
 
     Returns:
         genai.Client: Configured Gemini client.
 
     Raises:
-        ValueError: If GEMINI_API_KEY is not set.
+        ValueError: If API_KEY is not set.
     """
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = os.getenv("API_KEY")
     if not api_key:
         raise ValueError(
-            "GEMINI_API_KEY not found. Create a .env file with:\n"
-            "GEMINI_API_KEY=your_api_key_here\n"
+            "API_KEY not found. Create a .env file with:\n"
+            "API_KEY=your_api_key_here\n"
             "Get a key at: https://aistudio.google.com/apikey"
         )
     return genai.Client(api_key=api_key)
@@ -71,7 +77,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             - candidates: Raw response candidates from the API.
 
     Raises:
-        ValueError: If GEMINI_API_KEY is not set.
+        ValueError: If API_KEY is not set.
         RuntimeError: If the API call fails.
     """
     client = get_client()
@@ -100,6 +106,14 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                         )
                     )
 
+    log = get_api_logger()
+    file_count = len(files) if files else 0
+    log.info(
+        "Gemini generate() | model=%s | temp=%s | prompt_len=%s | files=%s",
+        model, temperature, len(user_prompt), file_count,
+    )
+
+    t0 = time.time()
     try:
         response = client.models.generate_content(
             model=model,
@@ -110,25 +124,72 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             ),
         )
     except Exception as e:
+        elapsed = time.time() - t0
+        log.error(
+            "Gemini generate() FAILED | model=%s | elapsed=%.2fs | error=%s",
+            model, elapsed, e,
+        )
         raise RuntimeError(f"Gemini API call failed: {e}") from e
 
+    elapsed = time.time() - t0
+
+    # ── Safely extract response text ──────────────────────────────────────
+    # response.text raises ValueError if content was blocked by safety filters.
+    # Fall back to extracting text from the first available part.
+    response_text = ""
+    block_reason = None
+    try:
+        response_text = response.text
+    except (ValueError, AttributeError):
+        if response.prompt_feedback:
+            block_reason = response.prompt_feedback.block_reason
+        if response.candidates:
+            for candidate in response.candidates:
+                if candidate.content and candidate.content.parts:
+                    for part in candidate.content.parts:
+                        if hasattr(part, "text") and part.text:
+                            response_text = part.text
+                            break
+                    if response_text:
+                        break
+
+    if block_reason and not response_text:
+        response_text = f"[Response blocked: {block_reason}]"
+
+    # ── Detect response type (text / image / video / audio) ───────────────
     response_type = "text"
     response_data = ""
 
-    if response.candidates and response.candidates[0].content.parts:
-        for part in response.candidates[0].content.parts:
-            if part.inline_data and part.inline_data.mime_type:
-                if part.inline_data.mime_type.startswith("image/"):
-                    response_type = "image"
-                    response_data = part.inline_data.mime_type
-                    break
-                elif part.inline_data.mime_type.startswith("video/"):
-                    response_type = "video"
-                    response_data = part.inline_data.mime_type
+    if response.candidates:
+        for candidate in response.candidates:
+            if candidate.content and candidate.content.parts:
+                for part in candidate.content.parts:
+                    if part.inline_data and part.inline_data.mime_type:
+                        mt = part.inline_data.mime_type
+                        if mt.startswith("image/"):
+                            response_type = "image"
+                            response_data = mt
+                            break
+                        elif mt.startswith("video/"):
+                            response_type = "video"
+                            response_data = mt
+                            break
+                        elif mt.startswith("audio/"):
+                            response_type = "audio"
+                            response_data = mt
+                            break
+                if response_type != "text":
                     break
 
+    log.info(
+        "Gemini generate() OK | model=%s | elapsed=%.2fs | "
+        "response_len=%s | type=%s",
+        model, elapsed, len(response_text), response_type,
+    )
+    log.debug("Gemini full response:\n%s", response_text)
+
     return {
-        "text": response.text,
+        "text": response_text,
         "type": response_type,
         "response_data": response_data,
         "candidates": response.candidates,

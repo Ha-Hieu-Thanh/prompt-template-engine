@@ -58,11 +58,17 @@ for entry in entries:
             st.write("**Response:**")
             response_text = entry.get("response_text", "")
             response_type = entry.get("response_type", "text")
+            response_data = entry.get("response_data", "")
 
             if response_type == "image":
-                st.image(response_text)
+                img_src = response_data or response_text
+                st.image(img_src)
             elif response_type == "video":
-                st.video(response_text)
+                vid_src = response_data or response_text
+                st.video(vid_src)
+            elif response_type == "audio":
+                aud_src = response_data or response_text
+                st.audio(aud_src)
             else:
                 st.markdown(response_text if response_text else "*No response text*")
 

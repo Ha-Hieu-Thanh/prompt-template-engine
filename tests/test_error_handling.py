@@ -48,19 +48,19 @@ def validate_required_fields(template_inputs, user_values):
 reset()
 set_next_error(
     ValueError(
-        "GEMINI_API_KEY not found. Create a .env file with:\n"
-        "GEMINI_API_KEY=your_api_key_here\n"
+        "API_KEY not found. Create a .env file with:\n"
+        "API_KEY=your_api_key_here\n"
         "Get a key at: https://aistudio.google.com/apikey"
     )
 )
 try:
     generate("system", "user prompt", "gemini-2.5-pro", 0.7)
-    check("Test 1", "Missing API key: ValueError raised with 'GEMINI_API_KEY' message", False)
+    check("Test 1", "Missing API key: ValueError raised with 'API_KEY' message", False)
 except ValueError as e:
     check(
         "Test 1",
-        "Missing API key: ValueError raised with 'GEMINI_API_KEY' message",
-        "GEMINI_API_KEY" in str(e),
+        "Missing API key: ValueError raised with 'API_KEY' message",
+        "API_KEY" in str(e),
         detail=f" | got: {type(e).__name__}: {e}",
     )
 except Exception as e:

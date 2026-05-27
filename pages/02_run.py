@@ -171,7 +171,8 @@ if st.button("🚀 Run", type="primary"):
                     img_src = result.get("response_data") or result["text"]
                     st.image(img_src)
                 elif result["type"] == "video":
-                    st.video(result["text"])
+                    vid_src = result.get("response_data") or result["text"]
+                    st.video(vid_src)
                 elif result["type"] == "audio":
                     st.audio(result["text"])
                 else:

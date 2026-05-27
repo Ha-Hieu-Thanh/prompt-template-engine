@@ -23,7 +23,7 @@ if not entries:
 
 for entry in entries:
     with st.container(border=True):
-        col1, col2, col3, col4 = st.columns([2.5, 2, 1.5, 0.5])
+        col1, col2, col3, col4 = st.columns([2.5, 1.5, 1, 0.5])
 
         with col1:
             st.write(f"**{entry['template_name']}**")

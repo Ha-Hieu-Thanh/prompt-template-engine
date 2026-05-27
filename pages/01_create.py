@@ -82,7 +82,7 @@ st.caption("Define the variables users will fill in when running this template."
 for i, field in enumerate(st.session_state.input_fields):
     with st.container(border=True):
         st.write(f"**Field {i + 1}**")
-        cols = st.columns([1, 1, 1, 0.5])
+        cols = st.columns([1.5, 1.5, 1.5, 0.5])
         with cols[0]:
             field["key"] = st.text_input(
                 "Key (variable name)",

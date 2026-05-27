@@ -748,18 +748,23 @@ check(
 model_ids = {m["id"] for m in AVAILABLE_MODELS}
 check(
     "Test 17",
-    "Model list: contains wanx2.1-t2v-plus (video)",
-    "wanx2.1-t2v-plus" in model_ids,
+    "Model list: contains wan2.6-t2v (video)",
+    "wan2.6-t2v" in model_ids,
 )
 check(
     "Test 17b",
-    "Model list: contains wanx2.1-i2v-plus (video)",
-    "wanx2.1-i2v-plus" in model_ids,
+    "Model list: contains wan2.6-i2v-flash (video)",
+    "wan2.6-i2v-flash" in model_ids,
 )
 check(
     "Test 17c",
-    "Model list: _VIDEO_MODELS matches video model ids",
-    _VIDEO_MODELS == {"wanx2.1-t2v-plus", "wanx2.1-t2v-turbo", "wanx2.1-i2v-plus", "wanx2.1-i2v-turbo"},
+    "Model list: _VIDEO_MODELS matches all video model ids",
+    _VIDEO_MODELS == {
+        "wan2.6-t2v", "wan2.5-t2v-preview", "wan2.2-t2v-plus",
+        "wan2.1-t2v-plus", "wan2.1-t2v-turbo",
+        "wan2.6-i2v-flash", "wan2.2-i2v-plus",
+        "wan2.1-i2v-plus", "wan2.1-i2v-turbo",
+    },
 )
 
 
@@ -776,7 +781,7 @@ def test_t2v_video_routing(mock_vs):
         result = generate(
             system_prompt="Cinematic style",
             user_prompt="A dog running on the beach",
-            model="wanx2.1-t2v-plus",
+            model="wan2.6-t2v",
             temperature=0.5,
         )
         check(
@@ -795,7 +800,7 @@ def test_t2v_video_routing(mock_vs):
         check(
             "Test 18c",
             "T2V video: VideoSynthesis.call called with model",
-            kwargs["model"] == "wanx2.1-t2v-plus",
+            kwargs["model"] == "wan2.6-t2v",
             detail=f" | model={kwargs.get('model')!r}",
         )
         check(
@@ -836,7 +841,7 @@ def test_i2v_video_routing(mock_vs):
             result = generate(
                 system_prompt="Animate this",
                 user_prompt="Make it move",
-                model="wanx2.1-i2v-plus",
+                model="wan2.6-i2v-flash",
                 temperature=0.5,
                 files=[tmp_path],
             )
@@ -878,7 +883,7 @@ def test_video_generation_failed(mock_vs):
             message="Content violates policy",
         )
         result = generate(
-            system_prompt="", user_prompt="Bad content", model="wanx2.1-t2v-plus", temperature=0.5
+            system_prompt="", user_prompt="Bad content", model="wan2.6-t2v", temperature=0.5
         )
         check(
             "Test 20",

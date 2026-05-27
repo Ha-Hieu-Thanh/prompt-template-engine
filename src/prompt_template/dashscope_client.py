@@ -49,10 +49,15 @@ AVAILABLE_MODELS = [
     # Vision-language (MultiModalConversation) [text+image+video→text]
     {"id": "qwen3-vl-flash",      "label": "qwen3-vl-flash — [text+image+video→text] vision-language"},
     # Video generation — VideoSynthesis API [text→video] or [text+image→video]
-    {"id": "wanx2.1-t2v-plus",   "label": "Wan 2.1 T2V Plus — [text→video] quality"},
-    {"id": "wanx2.1-t2v-turbo",  "label": "Wan 2.1 T2V Turbo — [text→video] fast"},
-    {"id": "wanx2.1-i2v-plus",   "label": "Wan 2.1 I2V Plus — [text+image→video] quality"},
-    {"id": "wanx2.1-i2v-turbo",  "label": "Wan 2.1 I2V Turbo — [text+image→video] fast"},
+    {"id": "wan2.6-t2v",         "label": "Wan 2.6 T2V — [text→video] latest generation"},
+    {"id": "wan2.5-t2v-preview", "label": "Wan 2.5 T2V Preview — [text→video] enhanced quality"},
+    {"id": "wan2.2-t2v-plus",    "label": "Wan 2.2 T2V Plus — [text→video] balanced"},
+    {"id": "wan2.1-t2v-plus",    "label": "Wan 2.1 T2V Plus — [text→video] quality"},
+    {"id": "wan2.1-t2v-turbo",   "label": "Wan 2.1 T2V Turbo — [text→video] fast"},
+    {"id": "wan2.6-i2v-flash",   "label": "Wan 2.6 I2V Flash — [text+image→video] latest fast"},
+    {"id": "wan2.2-i2v-plus",    "label": "Wan 2.2 I2V Plus — [text+image→video] balanced"},
+    {"id": "wan2.1-i2v-plus",    "label": "Wan 2.1 I2V Plus — [text+image→video] quality"},
+    {"id": "wan2.1-i2v-turbo",   "label": "Wan 2.1 I2V Turbo — [text+image→video] fast"},
 ]
 
 # Models that MUST use Generation.call() — plain text endpoint
@@ -68,8 +73,10 @@ _IMAGE_MODELS = frozenset({
 # Everything else (qwen3.6-*, qwen3-vl-*) → MultiModalConversation.call()
 # Models that MUST use VideoSynthesis.call() — video generation (async submit + poll)
 _VIDEO_MODELS = frozenset({
-    "wanx2.1-t2v-plus", "wanx2.1-t2v-turbo",
-    "wanx2.1-i2v-plus", "wanx2.1-i2v-turbo",
+    "wan2.6-t2v", "wan2.5-t2v-preview", "wan2.2-t2v-plus",
+    "wan2.1-t2v-plus", "wan2.1-t2v-turbo",
+    "wan2.6-i2v-flash", "wan2.2-i2v-plus",
+    "wan2.1-i2v-plus", "wan2.1-i2v-turbo",
 })
 
 

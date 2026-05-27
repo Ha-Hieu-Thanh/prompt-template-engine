@@ -25,11 +25,11 @@ from prompt_template.logger import get_api_logger
 dotenv.load_dotenv()
 
 AVAILABLE_MODELS = [
-    # Latest generation — multimodal (MultiModalConversation) [text+image↔text]
-    {"id": "qwen3.6-max-preview", "label": "Qwen 3.6 Max Preview — [text+image→text] multimodal flagship"},
-    {"id": "qwen3.6-plus",        "label": "Qwen 3.6 Plus — [text+image→text] latest generation flagship"},
-    {"id": "qwen3.6-flash",       "label": "Qwen 3.6 Flash — [text+image→text] fast & efficient"},
-    {"id": "qwen3.5-omni-plus",   "label": "Qwen 3.5 Omni Plus — [text+image+audio→text] multimodal"},
+    # Latest generation — multimodal (MultiModalConversation) [text+image+video→text]
+    {"id": "qwen3.6-max-preview", "label": "Qwen 3.6 Max Preview — [text+image+video→text] multimodal flagship"},
+    {"id": "qwen3.6-plus",        "label": "Qwen 3.6 Plus — [text+image+video→text] latest generation flagship"},
+    {"id": "qwen3.6-flash",       "label": "Qwen 3.6 Flash — [text+image+video→text] fast & efficient"},
+    {"id": "qwen3.5-omni-plus",   "label": "Qwen 3.5 Omni Plus — [text+image+audio+video→text+audio] multimodal"},
     # Stable generation — plain text (Generation.call) [text→text]
     {"id": "qwen-max",            "label": "Qwen Max — [text→text] most capable stable"},
     {"id": "qwen-plus",           "label": "Qwen Plus — [text→text] balanced quality and speed"},
@@ -42,12 +42,12 @@ AVAILABLE_MODELS = [
     {"id": "kimi-k2.6",           "label": "Kimi K2.6 — [text→text] third-party"},
     {"id": "glm-5.1",             "label": "GLM 5.1 — [text→text] third-party"},
     {"id": "MiniMax-M2.5",        "label": "MiniMax M2.5 — [text→text] third-party"},
-    # Image generation (MultiModalConversation) [text→image]
-    {"id": "qwen-image-2.0",      "label": "Qwen Image 2.0 — [text→image] text-to-image"},
-    {"id": "qwen-image-2.0-pro",  "label": "Qwen Image 2.0 Pro — [text→image] enhanced quality"},
-    {"id": "wan2.7-image-pro",    "label": "Wan 2.7 Image Pro — [text→image] text-to-image"},
-    # Vision-language (MultiModalConversation) [text+image→text]
-    {"id": "qwen3-vl-flash",      "label": "qwen3-vl-flash — [text+image→text] vision-language"},
+    # Image generation (MultiModalConversation) [text+image→image]
+    {"id": "qwen-image-2.0",      "label": "Qwen Image 2.0 — [text+image→image] generation & editing"},
+    {"id": "qwen-image-2.0-pro",  "label": "Qwen Image 2.0 Pro — [text+image→image] enhanced quality"},
+    {"id": "wan2.7-image-pro",    "label": "Wan 2.7 Image Pro — [text+image→image] 4K generation & editing"},
+    # Vision-language (MultiModalConversation) [text+image+video→text]
+    {"id": "qwen3-vl-flash",      "label": "qwen3-vl-flash — [text+image+video→text] vision-language"},
     # Video generation — VideoSynthesis API [text→video] or [text+image→video]
     {"id": "wanx2.1-t2v-plus",   "label": "Wan 2.1 T2V Plus — [text→video] quality"},
     {"id": "wanx2.1-t2v-turbo",  "label": "Wan 2.1 T2V Turbo — [text→video] fast"},

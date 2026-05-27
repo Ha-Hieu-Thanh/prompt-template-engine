@@ -19,20 +19,29 @@ from google.genai import types
 
 from prompt_template.logger import get_api_logger
 
+# Maximum time to wait for Veo video generation (in seconds)
+_VEO_POLL_TIMEOUT = 600
+# Poll interval for Veo video generation (in seconds)
+_VEO_POLL_INTERVAL = 10
+
 dotenv.load_dotenv()
 
 AVAILABLE_MODELS = [
-    # Stable production models
-    {"id": "gemini-2.5-pro",       "label": "Gemini 2.5 Pro — most advanced, complex reasoning (Stable)"},
-    {"id": "gemini-2.5-flash",     "label": "Gemini 2.5 Flash — best price-performance (Stable)"},
-    {"id": "gemini-2.5-flash-lite","label": "Gemini 2.5 Flash-Lite — fastest, cheapest (Stable)"},
-    {"id": "gemini-3.1-flash-lite","label": "Gemini 3.1 Flash-Lite — next-gen budget (Stable)"},
+    # Stable production models [text→text]
+    {"id": "gemini-2.5-pro",       "label": "Gemini 2.5 Pro — [text→text] most advanced, complex reasoning"},
+    {"id": "gemini-2.5-flash",     "label": "Gemini 2.5 Flash — [text→text] best price-performance"},
+    {"id": "gemini-2.5-flash-lite","label": "Gemini 2.5 Flash-Lite — [text→text] fastest, cheapest"},
+    {"id": "gemini-3.1-flash-lite","label": "Gemini 3.1 Flash-Lite — [text→text] next-gen budget"},
     # Preview models
-    {"id": "gemini-3.1-flash-image-preview", "label": "gemini-3.1-flash-image-preview"},
-    {"id": "gemini-2.5-flash-image", "label": "gemini-2.5-flash-image"},
-    {"id": "gemini-3.1-flash-tts-preview", "label": "gemini-3.1-flash-tts-preview"},
-    {"id": "gemini-3.1-pro-preview","label": "Gemini 3.1 Pro Preview — next-gen advanced reasoning"},
-    {"id": "gemini-3-flash-preview","label": "Gemini 3 Flash Preview — next-gen frontier performance"},
+    {"id": "gemini-3.1-flash-image-preview", "label": "gemini-3.1-flash-image-preview — [text→image] image gen"},
+    {"id": "gemini-2.5-flash-image", "label": "gemini-2.5-flash-image — [text→image] image gen"},
+    {"id": "gemini-3.1-flash-tts-preview", "label": "gemini-3.1-flash-tts-preview — [text→audio] TTS"},
+    {"id": "gemini-3.1-pro-preview","label": "Gemini 3.1 Pro Preview — [text→text] advanced reasoning"},
+    {"id": "gemini-3-flash-preview","label": "Gemini 3 Flash Preview — [text→text] frontier performance"},
+    # Video generation — Veo models (long-running async, sync polling wrapper)
+    {"id": "veo-3.1-generate-preview",      "label": "Veo 3.1 — [text+image→video] highest quality"},
+    {"id": "veo-3.1-lite-generate-preview", "label": "Veo 3.1 Lite — [text+image→video] fast, efficient"},
+    {"id": "veo-2.0-generate-001",          "label": "Veo 2.0 — [text+image→video] previous gen"},
 ]
 
 # Models that generate images (require response_modalities config)
@@ -40,6 +49,13 @@ _IMAGE_MODELS = frozenset({
     "gemini-2.5-flash-image",
     "gemini-3.1-flash-image-preview",
     "gemini-3-pro-image-preview",
+})
+
+# Models that generate video via Veo API (client.models.generate_videos, async polling)
+_VIDEO_MODELS = frozenset({
+    "veo-3.1-generate-preview",
+    "veo-3.1-lite-generate-preview",
+    "veo-2.0-generate-001",
 })
 
 
@@ -62,6 +78,127 @@ def get_client():
             "Get a key at: https://aistudio.google.com/apikey"
         )
     return genai.Client(api_key=api_key)
+
+
+def _generate_video(client, system_prompt, user_prompt, model, files, log, t0):
+    """Generate video using Veo API (long-running async with sync polling).
+
+    Calls client.models.generate_videos() and polls until completion
+    or timeout. Returns the same dict shape as generate().
+    """
+    combined = (
+        f"{system_prompt}\n\n---\n\n{user_prompt}"
+        if system_prompt
+        else user_prompt
+    )
+
+    # Build the source — optionally include an image
+    source_kwargs = {"prompt": combined}
+    if files:
+        for file_path in files:
+            file_path = str(file_path)
+            if file_path.lower().endswith(
+                (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+            ):
+                img = Image.open(file_path)
+                source_kwargs["image"] = types.Image(
+                    image_bytes=img.tobytes(),
+                    mime_type=f"image/{img.format.lower()}" if img.format else "image/png",
+                )
+                break
+
+    source = types.GenerateVideosSource(**source_kwargs)
+    config = types.GenerateVideosConfig(
+        duration_seconds=8,
+        aspect_ratio="16:9",
+    )
+
+    try:
+        operation = client.models.generate_videos(
+            model=model,
+            source=source,
+            config=config,
+        )
+    except Exception as e:
+        elapsed = time.time() - t0
+        log.error(
+            "Veo generate_videos() FAILED | model=%s | elapsed=%.2fs | error=%s",
+            model, elapsed, e,
+        )
+        raise RuntimeError(f"Veo video generation failed: {e}") from e
+
+    # Poll until done or timeout
+    deadline = time.time() + _VEO_POLL_TIMEOUT
+    while not operation.done and time.time() < deadline:
+        time.sleep(_VEO_POLL_INTERVAL)
+        try:
+            operation = client.operations.get(operation)
+        except Exception as e:
+            elapsed = time.time() - t0
+            log.error(
+                "Veo poll() FAILED | model=%s | elapsed=%.2fs | error=%s",
+                model, elapsed, e,
+            )
+            raise RuntimeError(f"Veo polling failed: {e}") from e
+
+    elapsed = time.time() - t0
+
+    if not operation.done:
+        log.error(
+            "Veo timeout | model=%s | elapsed=%.2fs", model, elapsed,
+        )
+        return {
+            "text": f"[Video generation timed out after {_VEO_POLL_TIMEOUT}s]",
+            "type": "text",
+            "response_data": "",
+            "candidates": {},
+        }
+
+    if operation.error:
+        error_msg = operation.error.message or str(operation.error)
+        log.error(
+            "Veo failed | model=%s | elapsed=%.2fs | error=%s",
+            model, elapsed, error_msg,
+        )
+        return {
+            "text": f"[Video generation failed: {error_msg}]",
+            "type": "text",
+            "response_data": "",
+            "candidates": {},
+        }
+
+    # Success — extract video URL/data
+    result = operation.result
+    if not result.generated_videos:
+        return {
+            "text": "[Video generation returned no videos]",
+            "type": "text",
+            "response_data": "",
+            "candidates": result,
+        }
+
+    video = result.generated_videos[0].video
+    video_url = video.uri or ""
+    response_data = video_url
+    text_display = f"[Generated video: {video_url[:80]}...]" if video_url else "[Generated video]"
+
+    # Prefer inline video bytes as data URI when available
+    if video.video_bytes:
+        mime = video.mime_type or "video/mp4"
+        b64 = base64.b64encode(video.video_bytes).decode("utf-8")
+        response_data = f"data:{mime};base64,{b64}"
+
+    log.info(
+        "Veo generate_videos() OK | model=%s | elapsed=%.2fs | video_url=%s",
+        model, elapsed, video_url[:80] if video_url else "N/A",
+    )
+
+    return {
+        "text": text_display,
+        "type": "video",
+        "response_data": response_data,
+        "candidates": result,
+    }
 
 
 def generate(system_prompt, user_prompt, model, temperature, files=None):
@@ -90,8 +227,31 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
     """
     client = get_client()
 
+    log = get_api_logger()
+    file_count = len(files) if files else 0
+    log.info(
+        "Gemini generate() | model=%s | temp=%s | prompt_len=%s | files=%s",
+        model, temperature, len(user_prompt), file_count,
+    )
+
+    is_video = model in _VIDEO_MODELS
+
+    t0 = time.time()
+
+    # ── Veo video generation path (separate async API with polling) ────────
+    if is_video:
+        return _generate_video(
+            client=client,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            files=files,
+            log=log,
+            t0=t0,
+        )
+
+    # ── Standard Gemini generate_content path ──────────────────────────────
     # Build contents as a flat list — SDK auto-wraps into Content/Part objects.
-    # Do NOT manually construct types.Content() — that requires strict Part types.
     contents = [user_prompt]
 
     if files:
@@ -114,14 +274,6 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                         )
                     )
 
-    log = get_api_logger()
-    file_count = len(files) if files else 0
-    log.info(
-        "Gemini generate() | model=%s | temp=%s | prompt_len=%s | files=%s",
-        model, temperature, len(user_prompt), file_count,
-    )
-
-    t0 = time.time()
     try:
         config_kwargs = {
             "system_instruction": system_prompt,
@@ -146,8 +298,6 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
     elapsed = time.time() - t0
 
     # ── Safely extract response text ──────────────────────────────────────
-    # response.text raises ValueError if content was blocked by safety filters.
-    # Fall back to extracting text from the first available part.
     response_text = ""
     block_reason = None
     try:
@@ -189,7 +339,12 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                             break
                         elif mt.startswith("video/"):
                             response_type = "video"
-                            response_data = mt
+                            raw = part.inline_data.data
+                            if isinstance(raw, bytes):
+                                b64 = base64.b64encode(raw).decode("utf-8")
+                                response_data = f"data:{mt};base64,{b64}"
+                            else:
+                                response_data = str(mt)
                             break
                         elif mt.startswith("audio/"):
                             response_type = "audio"

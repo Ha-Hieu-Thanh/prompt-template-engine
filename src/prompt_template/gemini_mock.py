@@ -16,18 +16,22 @@ from unittest.mock import MagicMock
 _next_response = None
 _next_error = None
 AVAILABLE_MODELS = [
-    # Stable production models
-    {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro — most advanced, complex reasoning (Stable)"},
-    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash — best price-performance (Stable)"},
-    {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite — fastest, cheapest (Stable)"},
-    {"id": "gemini-3.1-flash-lite", "label": "Gemini 3.1 Flash-Lite — next-gen budget (Stable)"},
-    # Preview models
-    {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview — next-gen advanced reasoning"},
-    {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview — next-gen frontier performance"},
-    # Image generation models
-    {"id": "gemini-2.5-flash-image",       "label": "Gemini 2.5 Flash Image — text-to-image generation"},
-    {"id": "gemini-3.1-flash-image-preview","label": "Gemini 3.1 Flash Image Preview — text-to-image generation"},
-    {"id": "gemini-3-pro-image-preview",   "label": "Gemini 3 Pro Preview Image — text-to-image generation"},
+    # Stable production models [text→text]
+    {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro — [text→text] most advanced, complex reasoning"},
+    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash — [text→text] best price-performance"},
+    {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite — [text→text] fastest, cheapest"},
+    {"id": "gemini-3.1-flash-lite", "label": "Gemini 3.1 Flash-Lite — [text→text] next-gen budget"},
+    # Preview models [text→text] or [text→image]
+    {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview — [text→text] advanced reasoning"},
+    {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview — [text→text] frontier performance"},
+    # Image generation models [text→image]
+    {"id": "gemini-2.5-flash-image",       "label": "Gemini 2.5 Flash Image — [text→image]"},
+    {"id": "gemini-3.1-flash-image-preview","label": "Gemini 3.1 Flash Image Preview — [text→image]"},
+    {"id": "gemini-3-pro-image-preview",   "label": "Gemini 3 Pro Preview Image — [text→image]"},
+    # Video generation models (Veo) [text+image→video]
+    {"id": "veo-3.1-generate-preview",      "label": "Veo 3.1 — [text+image→video] highest quality"},
+    {"id": "veo-3.1-lite-generate-preview", "label": "Veo 3.1 Lite — [text+image→video] fast, efficient"},
+    {"id": "veo-2.0-generate-001",          "label": "Veo 2.0 — [text+image→video] previous gen"},
 ]
 
 DEFAULT_TEXT_RESPONSE = {

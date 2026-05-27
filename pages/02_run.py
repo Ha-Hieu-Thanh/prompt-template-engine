@@ -23,7 +23,21 @@ if not templates:
     st.stop()
 
 template_options = {t["name"]: t["id"] for t in templates}
-selected_name = st.selectbox("Select Template", options=list(template_options.keys()))
+
+# Pre-select template if coming from Home page ▶️ button
+run_tid = st.session_state.pop("_run_tid", None)
+default_index = 0
+if run_tid:
+    for i, (name, tid) in enumerate(template_options.items()):
+        if tid == run_tid:
+            default_index = i
+            break
+
+selected_name = st.selectbox(
+    "Select Template",
+    options=list(template_options.keys()),
+    index=default_index,
+)
 
 if not selected_name:
     st.stop()

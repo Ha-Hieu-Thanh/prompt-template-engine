@@ -84,6 +84,28 @@ def make_gen_response(text, finish_reason="stop", status_code=200):
     return resp
 
 
+def make_video_response(video_url, task_status="SUCCEEDED", status_code=200, message=""):
+    """Create a mock VideoSynthesisResponse.
+
+    Matches VideoSynthesisResponse DictMixin structure:
+        .status_code, .output (dict-like with .get()),
+        .output.task_status, .output.video_url, .output.message
+    """
+    output = MagicMock()
+    output.get = lambda key, default=None: {
+        "task_status": task_status,
+        "video_url": video_url,
+        "message": message,
+    }.get(key, default)
+
+    resp = MagicMock(spec=["status_code", "output", "message", "code"])
+    resp.status_code = status_code
+    resp.output = output
+    resp.message = message
+    resp.code = ""
+    return resp
+
+
 # ── Import (after helper defs) ──────────────────────────────────────────────
 
 from prompt_template.dashscope_client import (
@@ -92,10 +114,13 @@ from prompt_template.dashscope_client import (
     AVAILABLE_MODELS,
     _IMAGE_MODELS,
     _TEXT_MODELS,
+    _VIDEO_MODELS,
     _encode_image,
     _build_user_content,
     _parse_text_response,
     _parse_multimodal_response,
+    _parse_video_response,
+    _find_first_image,
 )
 
 
@@ -716,6 +741,223 @@ check(
     text == "[]",
     detail=f" | text={text!r}",
 )
+
+
+# ── Test 17: Model list includes video models ──────────────────────────────
+
+model_ids = {m["id"] for m in AVAILABLE_MODELS}
+check(
+    "Test 17",
+    "Model list: contains wanx2.1-t2v-plus (video)",
+    "wanx2.1-t2v-plus" in model_ids,
+)
+check(
+    "Test 17b",
+    "Model list: contains wanx2.1-i2v-plus (video)",
+    "wanx2.1-i2v-plus" in model_ids,
+)
+check(
+    "Test 17c",
+    "Model list: _VIDEO_MODELS matches video model ids",
+    _VIDEO_MODELS == {"wanx2.1-t2v-plus", "wanx2.1-t2v-turbo", "wanx2.1-i2v-plus", "wanx2.1-i2v-turbo"},
+)
+
+
+# ── Test 18: T2V video model routes to VideoSynthesis.call ─────────────────
+
+@patch("prompt_template.dashscope_client.VideoSynthesis.call")
+def test_t2v_video_routing(mock_vs):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_vs.return_value = make_video_response(
+            video_url="https://dashscope.oss/video.mp4",
+            task_status="SUCCEEDED",
+            status_code=200,
+        )
+        result = generate(
+            system_prompt="Cinematic style",
+            user_prompt="A dog running on the beach",
+            model="wanx2.1-t2v-plus",
+            temperature=0.5,
+        )
+        check(
+            "Test 18",
+            "T2V video: type is 'video'",
+            result["type"] == "video",
+            detail=f" | type={result['type']!r}",
+        )
+        check(
+            "Test 18b",
+            "T2V video: response_data contains video URL",
+            "dashscope.oss/video.mp4" in result["response_data"],
+            detail=f" | data={result['response_data']!r}",
+        )
+        args, kwargs = mock_vs.call_args
+        check(
+            "Test 18c",
+            "T2V video: VideoSynthesis.call called with model",
+            kwargs["model"] == "wanx2.1-t2v-plus",
+            detail=f" | model={kwargs.get('model')!r}",
+        )
+        check(
+            "Test 18d",
+            "T2V video: prompt includes system_prompt + user_prompt",
+            "Cinematic style" in kwargs["prompt"],
+            detail=f" | prompt={kwargs['prompt'][:60]!r}",
+        )
+        check(
+            "Test 18e",
+            "T2V video: img_url is None (no image file)",
+            kwargs.get("img_url") is None,
+            detail=f" | img_url={kwargs.get('img_url')!r}",
+        )
+
+
+test_t2v_video_routing()
+
+
+# ── Test 19: I2V video model routes to VideoSynthesis.call with img_url ────
+
+@patch("prompt_template.dashscope_client.VideoSynthesis.call")
+def test_i2v_video_routing(mock_vs):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_vs.return_value = make_video_response(
+            video_url="https://dashscope.oss/generated.mp4",
+            task_status="SUCCEEDED",
+            status_code=200,
+        )
+
+        import tempfile
+        img_content = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            f.write(img_content)
+            tmp_path = f.name
+
+        try:
+            result = generate(
+                system_prompt="Animate this",
+                user_prompt="Make it move",
+                model="wanx2.1-i2v-plus",
+                temperature=0.5,
+                files=[tmp_path],
+            )
+            check(
+                "Test 19",
+                "I2V video: type is 'video'",
+                result["type"] == "video",
+                detail=f" | type={result['type']!r}",
+            )
+            args, kwargs = mock_vs.call_args
+            check(
+                "Test 19b",
+                "I2V video: img_url is set to image path",
+                kwargs.get("img_url") is not None,
+                detail=f" | img_url={kwargs.get('img_url')!r}",
+            )
+            check(
+                "Test 19c",
+                "I2V video: img_url ends with .png",
+                kwargs.get("img_url", "").endswith(".png"),
+                detail=f" | img_url={kwargs.get('img_url')!r}",
+            )
+        finally:
+            os.unlink(tmp_path)
+
+
+test_i2v_video_routing()
+
+
+# ── Test 20: Video generation task failed ──────────────────────────────────
+
+@patch("prompt_template.dashscope_client.VideoSynthesis.call")
+def test_video_generation_failed(mock_vs):
+    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+        mock_vs.return_value = make_video_response(
+            video_url="",
+            task_status="FAILED",
+            status_code=200,
+            message="Content violates policy",
+        )
+        result = generate(
+            system_prompt="", user_prompt="Bad content", model="wanx2.1-t2v-plus", temperature=0.5
+        )
+        check(
+            "Test 20",
+            "Video generation failed: type is 'text' (fallback)",
+            result["type"] == "text",
+            detail=f" | type={result['type']!r}",
+        )
+        check(
+            "Test 20b",
+            "Video generation failed: text contains error message",
+            "Video generation failed" in result["text"],
+            detail=f" | text={result['text']!r}",
+        )
+
+
+test_video_generation_failed()
+
+
+# ── Test 21: _parse_video_response error handling ──────────────────────────
+
+text, rtype, data = _parse_video_response(make_video_response("", "UNKNOWN", 200))
+check(
+    "Test 21",
+    "_parse_video_response with no video_url: returns error",
+    "Video generation failed" in text,
+    detail=f" | text={text!r}",
+)
+
+# Null output (missing .output attribute)
+bad_resp = MagicMock(spec=["status_code"])
+del bad_resp.output
+text, rtype, data = _parse_video_response(bad_resp)
+check(
+    "Test 21b",
+    "_parse_video_response with missing output: returns error gracefully",
+    "Failed to parse video response" in text,
+    detail=f" | text={text!r}",
+)
+
+
+# ── Test 22: _find_first_image returns image path ──────────────────────────
+
+no_img = _find_first_image(["readme.txt", "data.csv"])
+check(
+    "Test 22",
+    "_find_first_image with no image files: returns None",
+    no_img is None,
+    detail=f" | got={no_img!r}",
+)
+
+import tempfile
+_img = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+    f.write(_img)
+    _png_path = f.name
+try:
+    found = _find_first_image(["readme.txt", _png_path, "data.csv"])
+    check(
+        "Test 22b",
+        "_find_first_image with image file: returns image path",
+        found == _png_path,
+        detail=f" | got={found!r}",
+    )
+finally:
+    os.unlink(_png_path)
+
+with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as f:
+    f.write(b"hello")
+    _txt_path = f.name
+try:
+    found = _find_first_image([_txt_path])
+    check(
+        "Test 22c",
+        "_find_first_image with only text file: returns None",
+        found is None,
+        detail=f" | got={found!r}",
+    )
+finally:
+    os.unlink(_txt_path)
 
 
 # ── Summary ──────────────────────────────────────────────────────────────────

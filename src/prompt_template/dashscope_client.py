@@ -18,35 +18,41 @@ from http import HTTPStatus
 import dashscope
 import dotenv
 from dashscope import Generation, MultiModalConversation
+from dashscope.aigc.video_synthesis import VideoSynthesis
 
 from prompt_template.logger import get_api_logger
 
 dotenv.load_dotenv()
 
 AVAILABLE_MODELS = [
-    # Latest generation — multimodal (MultiModalConversation)
-    {"id": "qwen3.6-max-preview", "label": "Qwen 3.6 Max Preview — latest multimodal flagship"},
-    {"id": "qwen3.6-plus",        "label": "Qwen 3.6 Plus — latest generation flagship"},
-    {"id": "qwen3.6-flash",       "label": "Qwen 3.6 Flash — latest, fast & efficient"},
-    {"id": "qwen3.5-omni-plus",   "label": "Qwen 3.5 Omni Plus — multimodal vision & audio"},
-    # Stable generation — plain text (Generation.call)
-    {"id": "qwen-max",            "label": "Qwen Max — most capable stable model"},
-    {"id": "qwen-plus",           "label": "Qwen Plus — balanced quality and speed"},
-    {"id": "qwen-flash",          "label": "Qwen Flash — fast, cost-efficient"},
-    {"id": "qwen-turbo",          "label": "Qwen Turbo — fastest inference"},
-    {"id": "qwq-plus",            "label": "QWQ Plus — reasoning model"},
-    # Third-party text models (Generation.call)
-    {"id": "deepseek-v4-pro",     "label": "DeepSeek V4 Pro — powerful third-party text model"},
-    {"id": "deepseek-v4-flash",   "label": "DeepSeek V4 Flash — fast third-party text model"},
-    {"id": "kimi-k2.6",           "label": "Kimi K2.6 — third-party text model"},
-    {"id": "glm-5.1",             "label": "GLM 5.1 — third-party text model"},
-    {"id": "MiniMax-M2.5",        "label": "MiniMax M2.5 — third-party text model"},
-    # Image generation (MultiModalConversation)
-    {"id": "qwen-image-2.0",      "label": "Qwen Image 2.0 — text-to-image generation"},
-    {"id": "qwen-image-2.0-pro",  "label": "Qwen Image 2.0 Pro — enhanced quality"},
-    {"id": "wan2.7-image-pro",    "label": "Wan 2.7 Image Pro — text-to-image generation"},
-    # Vision-language (MultiModalConversation)
-    {"id": "qwen3-vl-flash",      "label": "qwen3-vl-flash"},
+    # Latest generation — multimodal (MultiModalConversation) [text+image↔text]
+    {"id": "qwen3.6-max-preview", "label": "Qwen 3.6 Max Preview — [text+image→text] multimodal flagship"},
+    {"id": "qwen3.6-plus",        "label": "Qwen 3.6 Plus — [text+image→text] latest generation flagship"},
+    {"id": "qwen3.6-flash",       "label": "Qwen 3.6 Flash — [text+image→text] fast & efficient"},
+    {"id": "qwen3.5-omni-plus",   "label": "Qwen 3.5 Omni Plus — [text+image+audio→text] multimodal"},
+    # Stable generation — plain text (Generation.call) [text→text]
+    {"id": "qwen-max",            "label": "Qwen Max — [text→text] most capable stable"},
+    {"id": "qwen-plus",           "label": "Qwen Plus — [text→text] balanced quality and speed"},
+    {"id": "qwen-flash",          "label": "Qwen Flash — [text→text] fast, cost-efficient"},
+    {"id": "qwen-turbo",          "label": "Qwen Turbo — [text→text] fastest inference"},
+    {"id": "qwq-plus",            "label": "QWQ Plus — [text→text] reasoning model"},
+    # Third-party text models (Generation.call) [text→text]
+    {"id": "deepseek-v4-pro",     "label": "DeepSeek V4 Pro — [text→text] powerful third-party"},
+    {"id": "deepseek-v4-flash",   "label": "DeepSeek V4 Flash — [text→text] fast third-party"},
+    {"id": "kimi-k2.6",           "label": "Kimi K2.6 — [text→text] third-party"},
+    {"id": "glm-5.1",             "label": "GLM 5.1 — [text→text] third-party"},
+    {"id": "MiniMax-M2.5",        "label": "MiniMax M2.5 — [text→text] third-party"},
+    # Image generation (MultiModalConversation) [text→image]
+    {"id": "qwen-image-2.0",      "label": "Qwen Image 2.0 — [text→image] text-to-image"},
+    {"id": "qwen-image-2.0-pro",  "label": "Qwen Image 2.0 Pro — [text→image] enhanced quality"},
+    {"id": "wan2.7-image-pro",    "label": "Wan 2.7 Image Pro — [text→image] text-to-image"},
+    # Vision-language (MultiModalConversation) [text+image→text]
+    {"id": "qwen3-vl-flash",      "label": "qwen3-vl-flash — [text+image→text] vision-language"},
+    # Video generation — VideoSynthesis API [text→video] or [text+image→video]
+    {"id": "wanx2.1-t2v-plus",   "label": "Wan 2.1 T2V Plus — [text→video] quality"},
+    {"id": "wanx2.1-t2v-turbo",  "label": "Wan 2.1 T2V Turbo — [text→video] fast"},
+    {"id": "wanx2.1-i2v-plus",   "label": "Wan 2.1 I2V Plus — [text+image→video] quality"},
+    {"id": "wanx2.1-i2v-turbo",  "label": "Wan 2.1 I2V Turbo — [text+image→video] fast"},
 ]
 
 # Models that MUST use Generation.call() — plain text endpoint
@@ -60,6 +66,11 @@ _IMAGE_MODELS = frozenset({
     "qwen-image-2.0", "qwen-image-2.0-pro", "wan2.7-image-pro",
 })
 # Everything else (qwen3.6-*, qwen3-vl-*) → MultiModalConversation.call()
+# Models that MUST use VideoSynthesis.call() — video generation (async submit + poll)
+_VIDEO_MODELS = frozenset({
+    "wanx2.1-t2v-plus", "wanx2.1-t2v-turbo",
+    "wanx2.1-i2v-plus", "wanx2.1-i2v-turbo",
+})
 
 
 def get_client():
@@ -165,6 +176,39 @@ def _parse_text_response(response):
         return f"[Failed to parse text response: {e}]"
 
 
+def _find_first_image(files):
+    """Return the first image file path from files list, or None."""
+    if not files:
+        return None
+    for file_path in files:
+        file_path = str(file_path)
+        if file_path.lower().endswith(
+            (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+        ):
+            return file_path
+    return None
+
+
+def _parse_video_response(response):
+    """Parse a VideoSynthesisResponse into (display_text, type, video_url)."""
+    try:
+        task_status = response.output.get("task_status")
+        video_url = response.output.get("video_url")
+
+        if task_status == "SUCCEEDED" and video_url:
+            display = f"[Generated video: {video_url[:80]}...]"
+            return display, "video", video_url
+
+        error_msg = (
+            response.output.get("message")
+            or response.output.get("code", "Unknown error")
+        )
+        return f"[Video generation failed: {error_msg}]", "text", ""
+
+    except (AttributeError, TypeError) as e:
+        return f"[Failed to parse video response: {e}]", "text", ""
+
+
 def _parse_multimodal_response(response, is_image):
     """Parse a MultiModalConversation response into (text, type, data).
 
@@ -230,8 +274,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
     Returns:
         dict with keys:
             - text: Generated response text (or display message).
-            - type: Response content type ("text" or "image").
-            - response_data: Image URL if type is "image", else "".
+            - type: Response content type ("text", "image", or "video").
+            - response_data: Image/video URL if type is "image"/"video", else "".
             - candidates: Raw response output from the API.
 
     Raises:
@@ -249,10 +293,23 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
 
     is_text = model in _TEXT_MODELS
     is_image = model in _IMAGE_MODELS
+    is_video = model in _VIDEO_MODELS
     t0 = time.time()
 
     try:
-        if is_text:
+        if is_video:
+            combined = (
+                f"{system_prompt}\n\n---\n\n{user_prompt}"
+                if system_prompt
+                else user_prompt
+            )
+            img_path = _find_first_image(files)
+            response = VideoSynthesis.call(
+                model=model,
+                prompt=combined,
+                img_url=img_path,
+            )
+        elif is_text:
             user_content = _build_user_content(user_prompt, files)
             messages = [
                 {
@@ -339,6 +396,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
     else:
         if is_text:
             response_text = _parse_text_response(response)
+        elif is_video:
+            response_text, response_type, response_data = _parse_video_response(response)
         else:
             response_text, response_type, response_data = _parse_multimodal_response(response, is_image)
 

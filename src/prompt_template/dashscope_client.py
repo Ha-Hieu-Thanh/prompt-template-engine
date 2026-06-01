@@ -264,7 +264,8 @@ def _parse_multimodal_response(response, is_image):
         return f"[Failed to parse {prefix} response: {e}]", "text", ""
 
 
-def generate(system_prompt, user_prompt, model, temperature, files=None):
+def generate(system_prompt, user_prompt, model, temperature, files=None,
+             size="1280*720", duration=5):
     """Generate content using the DashScope native SDK.
 
     Routes text models to Generation.call() and multimodal/image models
@@ -277,6 +278,10 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
         model: Model ID string (from AVAILABLE_MODELS).
         temperature: Sampling temperature (0.0-2.0).
         files: Optional list of file paths (strings or Path objects).
+        size: Output video size (width*height). Only used for video models.
+              Defaults to "1280*720".
+        duration: Video duration in seconds. Only used for video models.
+                  Defaults to 5.
 
     Returns:
         dict with keys:
@@ -315,6 +320,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
                 model=model,
                 prompt=combined,
                 img_url=img_path,
+                size=size,
+                duration=duration,
             )
         elif is_text:
             user_content = _build_user_content(user_prompt, files)

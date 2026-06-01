@@ -80,7 +80,8 @@ def get_client():
     return genai.Client(api_key=api_key)
 
 
-def _generate_video(client, system_prompt, user_prompt, model, files, log, t0):
+def _generate_video(client, system_prompt, user_prompt, model, files, log, t0,
+                    size=None, duration=5):
     """Generate video using Veo API (long-running async with sync polling).
 
     Calls client.models.generate_videos() and polls until completion
@@ -109,7 +110,7 @@ def _generate_video(client, system_prompt, user_prompt, model, files, log, t0):
 
     source = types.GenerateVideosSource(**source_kwargs)
     config = types.GenerateVideosConfig(
-        duration_seconds=8,
+        duration_seconds=duration,
         aspect_ratio="16:9",
     )
 
@@ -201,7 +202,8 @@ def _generate_video(client, system_prompt, user_prompt, model, files, log, t0):
     }
 
 
-def generate(system_prompt, user_prompt, model, temperature, files=None):
+def generate(system_prompt, user_prompt, model, temperature, files=None,
+             size=None, duration=5):
     """Generate content using the Gemini API.
 
     Supports text prompts, image uploads (via PIL), and arbitrary file types
@@ -213,6 +215,9 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
         model: Model ID string (from AVAILABLE_MODELS).
         temperature: Sampling temperature (0.0-2.0).
         files: Optional list of file paths (strings or Path objects).
+        size: Not used by Gemini/Veo (for interface consistency with DashScope).
+        duration: Video duration in seconds. Only used for video models.
+                  Defaults to 5.
 
     Returns:
         dict with keys:
@@ -248,6 +253,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             files=files,
             log=log,
             t0=t0,
+            size=size,
+            duration=duration,
         )
 
     # ── Standard Gemini generate_content path ──────────────────────────────

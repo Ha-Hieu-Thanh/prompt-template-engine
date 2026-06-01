@@ -138,6 +138,27 @@ for field in template.get("inputs", []):
             val = st.selectbox(label, ["(no options)"], key=field_key)
         user_values[field["key"]] = val
 
+# ── Video Model Settings ──────────────────────────────────────────────────
+if template["model"].startswith(("veo", "wan")):
+    st.subheader("🎬 Video Settings")
+    video_size = st.text_input(
+        "Size (width*height)",
+        value="1280*720",
+        key="_video_size",
+        help="Output video resolution. Only used for DashScope/Wan models.",
+    )
+    video_duration = st.number_input(
+        "Duration (seconds)",
+        min_value=1,
+        max_value=60,
+        value=5,
+        key="_video_duration",
+        help="Video duration in seconds.",
+    )
+else:
+    video_size = "1280*720"
+    video_duration = 5
+
 # ── Variable Replacement ────────────────────────────────────────────────────
 
 
@@ -175,6 +196,8 @@ if st.button("🚀 Run", type="primary"):
                     model=template["model"],
                     temperature=template["temperature"],
                     files=uploaded_files if uploaded_files else None,
+                    size=video_size,
+                    duration=video_duration,
                 )
 
                 # ── Display Result ──

@@ -43,10 +43,16 @@ def get_client():
     return _get_client()
 
 
-def generate(system_prompt, user_prompt, model, temperature, files=None):
+def generate(system_prompt, user_prompt, model, temperature, files=None,
+             size="1280*720", duration=5):
     """Generate content using the active SDK.
 
     Args, return value, and exceptions match the individual client modules.
+
+        size: Output video size (width*height). Only used for video models.
+              Defaults to "1280*720".
+        duration: Video duration in seconds. Only used for video models.
+                  Defaults to 5.
 
     Returns:
         dict with keys: text, type, response_data, candidates.
@@ -65,6 +71,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             model=model,
             temperature=temperature,
             files=files,
+            size=size,
+            duration=duration,
         )
     if sdk == SDK_DASHSCOPE:
         from prompt_template.dashscope_client import generate as _generate
@@ -75,6 +83,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             model=model,
             temperature=temperature,
             files=files,
+            size=size,
+            duration=duration,
         )
     from prompt_template.gemini_client import generate as _generate
 
@@ -84,6 +94,8 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
         model=model,
         temperature=temperature,
         files=files,
+        size=size,
+        duration=duration,
     )
 
 

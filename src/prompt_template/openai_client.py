@@ -164,14 +164,21 @@ def _convert_size(size):
 
 
 def _clamp_duration(duration):
-    """Clamp int to nearest valid Sora seconds value [4, 8, 12, 16, 20]."""
-    if duration <= 2:
-        return "4"
+    """Clamp int to nearest valid Sora seconds value [4, 8, 12, 16, 20].
+
+    Midpoints between valid values:
+      6  (boundary between 4 and 8)
+     10  (boundary between 8 and 12)
+     14  (boundary between 12 and 16)
+     18  (boundary between 16 and 20)
+    """
     if duration <= 6:
+        return "4"
+    if duration <= 10:
         return "8"
-    if duration <= 12:
+    if duration <= 14:
         return "12"
-    if duration <= 16:
+    if duration <= 18:
         return "16"
     return "20"
 

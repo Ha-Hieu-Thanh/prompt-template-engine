@@ -479,8 +479,8 @@ def test_video_duration_clamping(mock_get_client, mock_makedirs, mock_file):
     mock_client.videos.download_content.return_value = b"\x00" * 100
     generate("", "Fly", "sora-2", 0.5, duration=3)
     args, kwargs = mock_client.videos.create_and_poll.call_args
-    check("Test 18c", "Video duration: duration=3 clamped to seconds='8'",
-          kwargs.get("seconds") == "8",
+    check("Test 18c", "Video duration: duration=3 clamped to seconds='4'",
+          kwargs.get("seconds") == "4",
           detail=f" | seconds={kwargs.get('seconds')!r}")
 
 test_video_duration_clamping()
@@ -566,12 +566,12 @@ check("Test 22c", "_convert_size(None) returns None",
 
 check("Test 23", "_clamp_duration(1) returns '4'",
       _clamp_duration(1) == "4")
-check("Test 23b", "_clamp_duration(3) returns '8'",
-      _clamp_duration(3) == "8")
-check("Test 23c", "_clamp_duration(6) returns '8'",
-      _clamp_duration(6) == "8")
-check("Test 23d", "_clamp_duration(10) returns '12'",
-      _clamp_duration(10) == "12")
+check("Test 23b", "_clamp_duration(3) returns '4'",
+      _clamp_duration(3) == "4")
+check("Test 23c", "_clamp_duration(6) returns '4'",
+      _clamp_duration(6) == "4")
+check("Test 23d", "_clamp_duration(10) returns '8'",
+      _clamp_duration(10) == "8")
 check("Test 23e", "_clamp_duration(20) returns '20'",
       _clamp_duration(20) == "20")
 check("Test 23f", "_clamp_duration(30) returns '20'",

@@ -92,7 +92,7 @@ _AUDIO_MODELS = frozenset({
 def get_client():
     """Configure the DashScope global API key.
 
-    Reads API_KEY from environment (via python-dotenv).
+    Reads DASHCOPE_API_KEY from environment (via python-dotenv).
     DashScope authenticates with the same sk-... key used for the
     OpenAI-compatible endpoint.
 
@@ -100,14 +100,14 @@ def get_client():
         str: "dashscope" sentinel value.
 
     Raises:
-        ValueError: If API_KEY is not set.
+        ValueError: If DASHCOPE_API_KEY is not set.
     """
-    api_key = os.getenv("API_KEY")
+    api_key = os.getenv("DASHCOPE_API_KEY")
     if not api_key:
         raise ValueError(
-            "API_KEY not found. Create a .env file with:\n"
-            "API_KEY=your_api_key_here\n\n"
-            "Set SDK=dashscope in .env to use the DashScope native SDK."
+            "DASHCOPE_API_KEY not found. Create a .env file with:\n"
+            "DASHCOPE_API_KEY=your_dashscope_api_key_here\n\n"
+            "Get a key at: https://dashscope.aliyun.com"
         )
     dashscope.api_key = api_key
     base_url = os.getenv("BASE_URL")
@@ -349,7 +349,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
             - candidates: Raw response output from the API.
 
     Raises:
-        ValueError: If API_KEY is not set.
+        ValueError: If DASHCOPE_API_KEY is not set.
         RuntimeError: If the API call fails.
     """
     get_client()

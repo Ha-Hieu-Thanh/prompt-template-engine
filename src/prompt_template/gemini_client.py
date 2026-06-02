@@ -67,19 +67,19 @@ _AUDIO_MODELS = frozenset({
 def get_client():
     """Create and return a Gemini API client.
 
-    Reads API_KEY from environment (via python-dotenv).
+    Reads GEMINI_API_KEY from environment (via python-dotenv).
 
     Returns:
         genai.Client: Configured Gemini client.
 
     Raises:
-        ValueError: If API_KEY is not set.
+        ValueError: If GEMINI_API_KEY is not set.
     """
-    api_key = os.getenv("API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError(
-            "API_KEY not found. Create a .env file with:\n"
-            "API_KEY=your_api_key_here\n"
+            "GEMINI_API_KEY not found. Create a .env file with:\n"
+            "GEMINI_API_KEY=your_gemini_api_key_here\n"
             "Get a key at: https://aistudio.google.com/apikey"
         )
     return genai.Client(api_key=api_key)
@@ -234,7 +234,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
             - candidates: Raw response candidates from the API.
 
     Raises:
-        ValueError: If API_KEY is not set.
+        ValueError: If GEMINI_API_KEY is not set.
         RuntimeError: If the API call fails.
     """
     client = get_client()

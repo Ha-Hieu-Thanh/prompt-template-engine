@@ -27,20 +27,20 @@ AVAILABLE_MODELS = [
 def get_client():
     """Create and return an OpenAI API client.
 
-    Reads API_KEY from environment (via python-dotenv).
+    Reads OPENAI_API_KEY from environment (via python-dotenv).
     Optionally reads BASE_URL for custom API endpoints (OpenAI-compatible).
 
     Returns:
         OpenAI: Configured OpenAI client.
 
     Raises:
-        ValueError: If API_KEY is not set.
+        ValueError: If OPENAI_API_KEY is not set.
     """
-    api_key = os.getenv("API_KEY")
+    api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         raise ValueError(
-            "API_KEY not found. Create a .env file with:\n"
-            "API_KEY=your_api_key_here\n"
+            "OPENAI_API_KEY not found. Create a .env file with:\n"
+            "OPENAI_API_KEY=your_openai_api_key_here\n"
             "Get a key at: https://platform.openai.com/api-keys"
         )
     kwargs = {"api_key": api_key}
@@ -128,7 +128,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
             - candidates: Raw response choices from the API.
 
     Raises:
-        ValueError: If API_KEY is not set.
+        ValueError: If OPENAI_API_KEY is not set.
         RuntimeError: If the API call fails.
     """
     client = get_client()

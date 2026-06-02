@@ -1,6 +1,6 @@
 # Prompt Template Engine
 
-Create, manage, and run reusable AI prompt templates against the Gemini API — all through a Streamlit UI.
+Create, manage, and run reusable AI prompt templates against Gemini, DashScope, or OpenAI APIs — all through a Streamlit UI.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ Open `http://localhost:8501` in your browser.
 
 - Python 3.11+
 - `uv` package manager ([install guide](https://docs.astral.sh/uv/#installation))
-- A Google Gemini API key ([get one here](https://aistudio.google.com/apikey))
+- API keys for at least one provider (Gemini, DashScope, or OpenAI)
 
 ## Setup
 
@@ -31,9 +31,11 @@ Open `http://localhost:8501` in your browser.
    cp .env.example .env
    ```
 
-3. Add your API key to `.env`:
+3. Add your API key(s) to `.env`:
    ```
-   API_KEY=your_api_key_here
+   GEMINI_API_KEY=your_gemini_api_key_here
+   DASHCOPE_API_KEY=your_dashscope_api_key_here
+   OPENAI_API_KEY=your_openai_api_key_here
    ```
 
    Optionally set an `APP_PASSWORD` to password-protect the entire app.
@@ -48,7 +50,7 @@ Open `http://localhost:8501` in your browser.
 - **Template CRUD** — Create, edit, list, and delete prompt templates
 - **Dynamic input fields** — 7 field types: text, textarea, image, file, number, boolean, select
 - **Variable replacement** — Use `{{variable_name}}` placeholders in prompts, filled via dynamic forms
-- **Gemini integration** — 6 supported models (stable + preview), text/image/file inputs, multi-format outputs
+- **Multi-provider support** — 40+ models from Gemini, DashScope, and OpenAI
 - **Execution history** — All runs are saved with full input/output metadata for review
 - **Optional auth** — Password-gate the entire app with `APP_PASSWORD`
 
@@ -94,6 +96,6 @@ Tests are standalone scripts — no pytest required. Exit code 0 means all passe
 | Language | Python 3.11 |
 | Web framework | Streamlit |
 | Package manager | uv |
-| LLM SDK | google-genai v2+ |
+| LLM SDK | google-genai v2+, dashscope, openai |
 | Database | SQLite (stdlib sqlite3) |
 | File storage | Local `uploads/` directory |

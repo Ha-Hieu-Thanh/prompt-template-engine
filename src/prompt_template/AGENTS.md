@@ -24,7 +24,7 @@ Python package (`prompt_template`) implementing the backend: 3-provider LLM rout
 - **Import pattern**: `from prompt_template.module import func` — never `from src.prompt_template`.
 - **Response contract**: Every `generate()` returns `{"text": str, "type": str, "response_data": str, "candidates": ...}`.
 - **Provider detection**: `get_output_type(model_id)` checks model ID substrings for `tts`→audio, `image`→image, `veo`/`wan`→video, else text.
-- **Dotenv**: `dotenv.load_dotenv()` is called at module level in every client file (redundant — `app.py` loads it once).
+- **Dotenv**: `dotenv.load_dotenv()` is called at module level in every client file (redundant — `app.py` loads it once). Each client reads its own key: `GEMINI_API_KEY`, `DASHCOPE_API_KEY`, `OPENAI_API_KEY`.
 - **Module-level `__init__.py`**: Empty — no re-exports.
 - **No classes, no type hints**: Package-wide convention (except `replace_variables()` in pages).
 

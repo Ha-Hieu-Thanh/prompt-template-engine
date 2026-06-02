@@ -5,8 +5,6 @@ Usage:
 
     result = generate(system_prompt="...", user_prompt="...", model="...", temperature=0.7)
 """
-import os
-
 import dotenv
 
 dotenv.load_dotenv()
@@ -14,8 +12,6 @@ dotenv.load_dotenv()
 SDK_GOOGLE = "google-genai"
 SDK_OPENAI = "openai"
 SDK_DASHSCOPE = "dashscope"
-
-_VALID_SDKS = {SDK_GOOGLE, SDK_OPENAI, SDK_DASHSCOPE}
 
 # ── Merged model list from all providers ──────────────────────────────────
 from prompt_template.gemini_client import AVAILABLE_MODELS as _GEMINI_MODELS
@@ -42,24 +38,18 @@ def _get_provider(model_id):
     return None
 
 
-def _resolve_sdk():
-    sdk = os.getenv("SDK", SDK_GOOGLE).strip().lower()
-    if sdk not in _VALID_SDKS:
-        raise ValueError(
-            f"Invalid SDK '{sdk}' in .env. Must be one of: {', '.join(sorted(_VALID_SDKS))}"
-        )
-    return sdk
+def get_client(model):
+    """Return a configured client for a model's provider.
 
+    The model is looked up in the merged model list to determine the provider,
+    then the corresponding provider's client is returned.
 
-def get_client(model=None):
-    """Return a configured client for the active SDK or a specific model's provider.
-
-    If *model* is given and found in the merged list, the provider's client is returned.
-    Otherwise falls back to the ``SDK`` env var (backward compat).
+    Raises:
+        ValueError: If *model* is not found in the merged model list.
     """
-    provider = _get_provider(model) if model else None
+    provider = _get_provider(model)
     if not provider:
-        provider = _resolve_sdk()
+        raise ValueError(f"Unknown model: {model}. Cannot determine provider.")
     if provider == SDK_OPENAI:
         from prompt_template.openai_client import get_client as _get_client
 
@@ -85,6 +75,9 @@ def generate(
 ):
     """Generate content using the appropriate provider based on the model.
 
+    The model is looked up in the merged model list to determine the provider,
+    then routed to the corresponding provider's ``generate()``.
+
     Args, return value, and exceptions match the individual client modules.
 
         size: Output video size (width*height). Only used for video models.
@@ -98,12 +91,13 @@ def generate(
         dict with keys: text, type, response_data, candidates.
 
     Raises:
-        ValueError: If the required API key is not set.
+        ValueError: If *model* is not found in the merged model list,
+                    or if the required API key is not set.
         RuntimeError: If the API call fails.
     """
     provider = _get_provider(model)
     if not provider:
-        provider = _resolve_sdk()
+        raise ValueError(f"Unknown model: {model}. Cannot determine provider.")
 
     if provider == SDK_OPENAI:
         from prompt_template.openai_client import generate as _generate

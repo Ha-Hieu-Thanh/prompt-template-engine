@@ -126,7 +126,7 @@ from prompt_template.dashscope_client import (
 
 # ── Test 1: get_client() success ─────────────────────────────────────────────
 
-with patch.dict(os.environ, {"API_KEY": "sk-test-key"}, clear=True):
+with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key"}, clear=True):
     import dashscope
     dashscope.api_key = None
     result = get_client()
@@ -145,7 +145,7 @@ with patch.dict(os.environ, {"API_KEY": "sk-test-key"}, clear=True):
 
 # ── Test 1c: get_client with BASE_URL ─────────────────────────────────────────
 
-with patch.dict(os.environ, {"API_KEY": "sk-test-key", "BASE_URL": "https://custom.api.com"}, clear=True):
+with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key", "BASE_URL": "https://custom.api.com"}, clear=True):
     dashscope.api_key = None
     dashscope.base_http_api_url = None
     get_client()
@@ -156,7 +156,7 @@ with patch.dict(os.environ, {"API_KEY": "sk-test-key", "BASE_URL": "https://cust
         detail=f" | url={dashscope.base_http_api_url!r}",
     )
 
-with patch.dict(os.environ, {"API_KEY": "sk-test-key"}, clear=True):
+with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key"}, clear=True):
     dashscope.api_key = None
     dashscope.base_http_api_url = None
     get_client()
@@ -176,8 +176,8 @@ with patch.dict(os.environ, {}, clear=True):
     except ValueError as e:
         check(
             "Test 2",
-            "get_client failure: ValueError raised with 'API_KEY' message",
-            "API_KEY" in str(e),
+            "get_client failure: ValueError raised with 'DASHCOPE_API_KEY' message",
+            "DASHCOPE_API_KEY" in str(e),
             detail=f" | got: {type(e).__name__}: {e}",
         )
     except Exception as e:
@@ -193,7 +193,7 @@ with patch.dict(os.environ, {}, clear=True):
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_text_generation_success(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(
             "Hello from Qwen!", finish_reason="stop", status_code=200
         )
@@ -235,7 +235,7 @@ test_text_generation_success()
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_text_generation_truncated(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(
             "Partial response", finish_reason="length", status_code=200
         )
@@ -257,7 +257,7 @@ test_text_generation_truncated()
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_text_generation_empty_choices(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         resp = make_gen_response("", status_code=200)
         resp.output.choices = []
         mock_gen.return_value = resp
@@ -277,7 +277,7 @@ test_text_generation_empty_choices()
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_text_generation_null_content(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(None, status_code=200)
         result = generate("s", "u", model="qwen-max", temperature=0.5)
         check(
@@ -295,7 +295,7 @@ test_text_generation_null_content()
 
 @patch("prompt_template.dashscope_client.MultiModalConversation.call")
 def test_image_generation_success(mock_mm):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         image_url = "https://dashscope.oss-cn-hangzhou.aliyuncs.com/test/image.png"
         mock_mm.return_value = make_mm_response(
             [{"image": image_url}], status_code=200
@@ -330,7 +330,7 @@ test_image_generation_success()
 
 @patch("prompt_template.dashscope_client.MultiModalConversation.call")
 def test_image_generation_text_response(mock_mm):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_mm.return_value = make_mm_response(
             [{"text": "I cannot generate images with this model."}], status_code=200
         )
@@ -358,7 +358,7 @@ test_image_generation_text_response()
 
 @patch("prompt_template.dashscope_client.MultiModalConversation.call")
 def test_image_generation_empty_choices(mock_mm):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         resp = make_mm_response([], status_code=200)
         resp.output.choices = []
         mock_mm.return_value = resp
@@ -378,7 +378,7 @@ test_image_generation_empty_choices()
 
 @patch("prompt_template.dashscope_client.MultiModalConversation.call")
 def test_image_generation_with_file(mock_mm):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_mm.return_value = make_mm_response(
             [{"image": "https://dashscope.oss/generated.png"}], status_code=200
         )
@@ -441,7 +441,7 @@ test_image_generation_with_file()
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_api_error(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(
             "", status_code=400
         )
@@ -462,7 +462,7 @@ test_api_error()
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_api_exception(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.side_effect = ConnectionError("Connection refused")
         try:
             generate("s", "u", model="qwen-plus", temperature=0.5)
@@ -490,7 +490,7 @@ test_api_exception()
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_text_generation_with_files(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(
             "File content processed", finish_reason="stop", status_code=200
         )
@@ -598,7 +598,7 @@ check(
 
 @patch("prompt_template.dashscope_client.Generation.call")
 def test_third_party_text_model_routing(mock_gen):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_gen.return_value = make_gen_response(
             "Hello from DeepSeek!", finish_reason="stop", status_code=200
         )
@@ -630,7 +630,7 @@ test_third_party_text_model_routing()
 
 @patch("prompt_template.dashscope_client.MultiModalConversation.call")
 def test_wan_image_pro_routing(mock_mm):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_mm.return_value = make_mm_response(
             [{"image": "https://dashscope.oss/wan.png"}], status_code=200
         )
@@ -659,7 +659,7 @@ test_wan_image_pro_routing()
 
 @patch("prompt_template.dashscope_client.MultiModalConversation.call")
 def test_multimodal_model_routing(mock_mm):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_mm.return_value = make_mm_response(
             [{"text": "I can see the image."}], status_code=200
         )
@@ -772,7 +772,7 @@ check(
 
 @patch("prompt_template.dashscope_client.VideoSynthesis.call")
 def test_t2v_video_routing(mock_vs):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_vs.return_value = make_video_response(
             video_url="https://dashscope.oss/video.mp4",
             task_status="SUCCEEDED",
@@ -824,7 +824,7 @@ test_t2v_video_routing()
 
 @patch("prompt_template.dashscope_client.VideoSynthesis.call")
 def test_i2v_video_routing(mock_vs):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_vs.return_value = make_video_response(
             video_url="https://dashscope.oss/generated.mp4",
             task_status="SUCCEEDED",
@@ -875,7 +875,7 @@ test_i2v_video_routing()
 
 @patch("prompt_template.dashscope_client.VideoSynthesis.call")
 def test_video_generation_failed(mock_vs):
-    with patch.dict(os.environ, {"API_KEY": "sk-test"}, clear=True):
+    with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test"}, clear=True):
         mock_vs.return_value = make_video_response(
             video_url="",
             task_status="FAILED",

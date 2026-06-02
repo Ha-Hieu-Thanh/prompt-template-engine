@@ -21,7 +21,8 @@ import dotenv
 
 dotenv.load_dotenv()
 
-os.environ["API_KEY"] = "test-key"
+os.environ["GEMINI_API_KEY"] = "test-key"
+os.environ["DASHCOPE_API_KEY"] = "test-key"
 
 from prompt_template import audio_utils
 from prompt_template.gemini_mock import (

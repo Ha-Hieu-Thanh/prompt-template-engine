@@ -144,8 +144,10 @@ def get_output_type(model_id):
     mid = model_id.lower()
     if "tts" in mid:
         return "audio"
-    if "image" in mid or mid.startswith("wan2.7-image"):
+    if "image" in mid or mid.startswith("wan2.7-image") or mid.startswith("dall-e"):
         return "image"
+    if mid.startswith("sora"):
+        return "video"
     if mid.startswith(("veo", "wan")) and any(
         x in mid for x in ("t2v", "i2v", "generate")
     ):

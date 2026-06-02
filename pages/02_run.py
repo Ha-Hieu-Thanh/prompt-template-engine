@@ -171,6 +171,9 @@ if output_type == "audio":
     if template["model"].startswith("qwen"):
         voice_options = ["Cherry", "Serena", "Ethan", "Stella", "Moon", "Kai"]
         default_voice = "Cherry"
+    elif "tts" in template["model"]:
+        voice_options = ["alloy", "ash", "ballad", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer", "verse", "marin", "cedar"]
+        default_voice = "alloy"
     else:
         voice_options = ["Puck", "Charon", "Kore", "Fenrir", "Aoede"]
         default_voice = "Puck"

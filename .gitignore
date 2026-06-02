@@ -5,6 +5,9 @@ __pycache__/
 uploads/*.tmp
 uploads/*.png
 uploads/*.jpg
+uploads/*.wav
+uploads/*.webm
+.playwright-mcp/
 *.db
 .DS_Store
 .sisyphus/

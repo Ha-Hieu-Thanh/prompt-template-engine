@@ -1,11 +1,11 @@
 from prompt_template.database import get_connection
 
 
-def create_template(name, description, system_prompt, model, temperature, inputs):
+def create_template(name, description, system_prompt, model, temperature, inputs, output_type="text"):
     conn = get_connection()
     cursor = conn.execute(
-        "INSERT INTO templates (name, description, system_prompt, model, temperature) VALUES (?, ?, ?, ?, ?)",
-        (name, description, system_prompt, model, temperature),
+        "INSERT INTO templates (name, description, system_prompt, model, temperature, output_type) VALUES (?, ?, ?, ?, ?, ?)",
+        (name, description, system_prompt, model, temperature, output_type),
     )
     template_id = cursor.lastrowid
     for i, inp in enumerate(inputs):
@@ -48,17 +48,17 @@ def get_template(template_id):
 def list_templates():
     conn = get_connection()
     rows = conn.execute(
-        "SELECT id, name, description, model, temperature, created_at, updated_at FROM templates ORDER BY updated_at DESC"
+        "SELECT id, name, description, model, temperature, output_type, created_at, updated_at FROM templates ORDER BY updated_at DESC"
     ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
 
-def update_template(template_id, name, description, system_prompt, model, temperature, inputs):
+def update_template(template_id, name, description, system_prompt, model, temperature, inputs, output_type="text"):
     conn = get_connection()
     conn.execute(
-        "UPDATE templates SET name=?, description=?, system_prompt=?, model=?, temperature=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-        (name, description, system_prompt, model, temperature, template_id),
+        "UPDATE templates SET name=?, description=?, system_prompt=?, model=?, temperature=?, output_type=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+        (name, description, system_prompt, model, temperature, output_type, template_id),
     )
     conn.execute("DELETE FROM template_inputs WHERE template_id=?", (template_id,))
     for i, inp in enumerate(inputs):

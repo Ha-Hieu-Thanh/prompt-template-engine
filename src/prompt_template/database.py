@@ -21,6 +21,7 @@ def init_db():
             system_prompt TEXT DEFAULT '',
             model TEXT NOT NULL DEFAULT 'gemini-2.5-pro',
             temperature REAL NOT NULL DEFAULT 0.7,
+            output_type TEXT NOT NULL DEFAULT 'text',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -56,4 +57,12 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_history_template ON execution_history(template_id);
         CREATE INDEX IF NOT EXISTS idx_history_created ON execution_history(created_at);
     """)
+    migrate_db(conn)
     conn.close()
+
+
+def migrate_db(conn):
+    """Run ALTER TABLE migrations for existing databases (backward compat)."""
+    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
+    if "output_type" not in existing_cols:
+        conn.execute("ALTER TABLE templates ADD COLUMN output_type TEXT NOT NULL DEFAULT 'text'")

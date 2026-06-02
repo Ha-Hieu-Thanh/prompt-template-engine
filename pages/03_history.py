@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import json
 from prompt_template.history_store import list_history, get_history_entry, delete_history
@@ -69,6 +70,16 @@ for entry in entries:
             elif response_type == "audio":
                 aud_src = response_data or response_text
                 st.audio(aud_src)
+                if response_data and os.path.exists(response_data):
+                    with open(response_data, "rb") as f:
+                        audio_bytes = f.read()
+                    st.download_button(
+                        label="Download Audio",
+                        data=audio_bytes,
+                        file_name=os.path.basename(response_data),
+                        mime="audio/wav",
+                        key=f"download_audio_{entry['id']}",
+                    )
             else:
                 st.markdown(response_text if response_text else "*No response text*")
 

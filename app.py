@@ -9,6 +9,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
 dotenv.load_dotenv()
 
+# Ensure required directories exist
+os.makedirs("uploads", exist_ok=True)
+
 APP_PASSWORD = os.getenv("APP_PASSWORD")
 
 if APP_PASSWORD:

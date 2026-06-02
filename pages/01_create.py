@@ -1,6 +1,6 @@
 import streamlit as st
 from prompt_template.template_store import create_template, get_template, update_template
-from prompt_template.llm_client import AVAILABLE_MODELS
+from prompt_template.llm_client import AVAILABLE_MODELS, get_output_type
 
 st.set_page_config(page_title="Create Template", layout="wide")
 st.title("Create / Edit Template")
@@ -59,10 +59,16 @@ if saved_model_id:
             model_index = i
             break
 
+_PROVIDER_EMOJI = {
+    "google-genai": "🟢",
+    "dashscope": "🔵",
+    "openai": "🟣",
+}
+
 model = st.selectbox(
     "Model",
     options=AVAILABLE_MODELS,
-    format_func=lambda m: m["label"],
+    format_func=lambda m: f"{_PROVIDER_EMOJI.get(m.get('provider', ''), '')} {m['label']}",
     index=model_index,
 )
 
@@ -74,6 +80,11 @@ temperature = st.slider(
     0.05,
     key="_temperature",
 )
+
+# Auto-detected output type based on model selection
+model_id = model["id"] if isinstance(model, dict) else model
+output_type = get_output_type(model_id)
+st.caption(f"Output: **{output_type}**")
 
 # --- Dynamic Input Fields Builder ---
 st.subheader("Input Fields")
@@ -185,6 +196,7 @@ if st.button("Save Template", type="primary"):
                 model_id,
                 temperature,
                 inputs,
+                output_type=output_type,
             )
             st.success("Template updated!")
         else:
@@ -195,6 +207,7 @@ if st.button("Save Template", type="primary"):
                 model_id,
                 temperature,
                 inputs,
+                output_type=output_type,
             )
             st.success("Template created!")
 

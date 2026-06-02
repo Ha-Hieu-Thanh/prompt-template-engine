@@ -6,7 +6,7 @@ import re
 
 import streamlit as st
 
-from prompt_template.llm_client import generate
+from prompt_template.llm_client import generate, get_output_type
 from prompt_template.history_store import save_execution
 from prompt_template.template_store import get_template, list_templates
 
@@ -24,14 +24,17 @@ if not templates:
 
 template_options = {t["name"]: t["id"] for t in templates}
 
-# Pre-select template if coming from Home page ▶️ button
-run_tid = st.session_state.pop("_run_tid", None)
-default_index = 0
-if run_tid:
+# Pre-select template if coming from Home page ▶️ button.
+# Store the index in session state so it persists across reruns
+# (avoiding Streamlet resetting the selectbox when index changes).
+if "_run_tid" in st.session_state:
+    run_tid = st.session_state.pop("_run_tid")
     for i, (name, tid) in enumerate(template_options.items()):
         if tid == run_tid:
-            default_index = i
+            st.session_state._run_default_index = i
             break
+
+default_index = st.session_state.get("_run_default_index", 0)
 
 selected_name = st.selectbox(
     "Select Template",
@@ -159,6 +162,30 @@ else:
     video_size = "1280*720"
     video_duration = 5
 
+# ── TTS Model Settings ──────────────────────────────────────────────────────
+output_type = get_output_type(template["model"])
+voice = "Puck"  # default for Gemini TTS
+language = "Auto"
+if output_type == "audio":
+    st.subheader("🔊 TTS Settings")
+    if template["model"].startswith("qwen"):
+        voice_options = ["Cherry", "Serena", "Ethan", "Stella", "Moon", "Kai"]
+        default_voice = "Cherry"
+    else:
+        voice_options = ["Puck", "Charon", "Kore", "Fenrir", "Aoede"]
+        default_voice = "Puck"
+    voice = st.selectbox(
+        "Voice",
+        options=voice_options,
+        index=voice_options.index(default_voice),
+        key="_tts_voice",
+    )
+    language = st.selectbox(
+        "Language",
+        options=["Auto", "vi-VN", "en-US", "zh-CN", "ja-JP", "ko-KR"],
+        key="_tts_language",
+    )
+
 # ── Variable Replacement ────────────────────────────────────────────────────
 
 
@@ -198,6 +225,9 @@ if st.button("🚀 Run", type="primary"):
                     files=uploaded_files if uploaded_files else None,
                     size=video_size,
                     duration=video_duration,
+                    voice_name=voice,
+                    voice=voice,
+                    language=language,
                 )
 
                 # ── Display Result ──
@@ -211,7 +241,18 @@ if st.button("🚀 Run", type="primary"):
                     vid_src = result.get("response_data") or result["text"]
                     st.video(vid_src)
                 elif result["type"] == "audio":
-                    st.audio(result["text"])
+                    aud_src = result.get("response_data") or result["text"]
+                    st.audio(aud_src)
+                    audio_path = result.get("response_data")
+                    if audio_path and os.path.exists(audio_path):
+                        with open(audio_path, "rb") as f:
+                            audio_bytes = f.read()
+                        st.download_button(
+                            label="Download Audio",
+                            data=audio_bytes,
+                            file_name=os.path.basename(audio_path),
+                            mime="audio/wav",
+                        )
                 else:
                     st.text(result["text"])
 

@@ -29,6 +29,9 @@ if is_edit and not st.session_state.get("_loaded", False):
             st.session_state["_cascade_sdk"] = friendly_sdk
             output_type_derived = get_output_type(t["model"])
             st.session_state["_cascade_type"] = output_type_derived
+            # Initialise prev values so cascade-reset logic doesn't fire on first render
+            st.session_state["_prev_cascade_sdk"] = friendly_sdk
+            st.session_state["_prev_cascade_type"] = output_type_derived
         st.session_state["_temperature"] = t["temperature"]
         st.session_state.input_fields = []
         for inp in t.get("inputs", []):

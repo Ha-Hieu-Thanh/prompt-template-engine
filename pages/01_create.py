@@ -1,6 +1,8 @@
 import streamlit as st
 from prompt_template.template_store import create_template, get_template, update_template
-from prompt_template.llm_client import AVAILABLE_MODELS, get_output_type
+from prompt_template.llm_client import (AVAILABLE_MODELS, PROVIDER_FRIENDLY,
+    get_output_type, filter_models_by_sdk_type, get_sdk_output_types,
+    _get_provider)
 
 st.set_page_config(page_title="Create Template", layout="wide")
 st.title("Create / Edit Template")
@@ -20,6 +22,13 @@ if is_edit and not st.session_state.get("_loaded", False):
         st.session_state["_description"] = t.get("description", "")
         st.session_state["_system_prompt"] = t.get("system_prompt", "")
         st.session_state["_model"] = t["model"]
+        # Derive SDK and output type for cascade
+        raw_provider = _get_provider(t["model"])
+        if raw_provider:
+            friendly_sdk = PROVIDER_FRIENDLY.get(raw_provider, "Unknown")
+            st.session_state["_cascade_sdk"] = friendly_sdk
+            output_type_derived = get_output_type(t["model"])
+            st.session_state["_cascade_type"] = output_type_derived
         st.session_state["_temperature"] = t["temperature"]
         st.session_state.input_fields = []
         for inp in t.get("inputs", []):
@@ -37,9 +46,17 @@ elif not is_edit:
     # let Streamlit preserve widget values via the `key` parameter.
     if not st.session_state.get("_initialized", False):
         st.session_state._initialized = True
-        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
+        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type"]:
             st.session_state.pop(key, None)
         st.session_state.input_fields = []
+
+# Unknown model warning in edit mode
+if is_edit and st.session_state.get("_model", ""):
+    saved_model_id = st.session_state["_model"]
+    raw_provider = _get_provider(saved_model_id)
+    if raw_provider is None:
+        st.warning(f"Model '{saved_model_id}' is no longer available. Select a different model below.")
+        st.text_input("Current model (read-only)", value=saved_model_id, disabled=True)
 
 # --- Template Metadata Form ---
 name = st.text_input("Template Name *", key="_name")
@@ -51,26 +68,55 @@ system_prompt = st.text_area(
     key="_system_prompt",
 )
 
-saved_model_id = st.session_state.get("_model", "")
-model_index = 0
-if saved_model_id:
-    for i, m in enumerate(AVAILABLE_MODELS):
-        if m["id"] == saved_model_id:
-            model_index = i
-            break
-
 _PROVIDER_EMOJI = {
     "google-genai": "🟢",
     "dashscope": "🔵",
     "openai": "🟣",
 }
 
+# ── Step 1: SDK Selectbox ────────────────────────────────
+SDK_OPTIONS = ["Google Gemini", "DashScope", "OpenAI"]
+saved_sdk = st.session_state.get("_cascade_sdk")
+sdk_index = SDK_OPTIONS.index(saved_sdk) if saved_sdk in SDK_OPTIONS else 0
+sdk = st.selectbox("SDK", options=SDK_OPTIONS, index=sdk_index, key="_cascade_sdk")
+
+# Cascade reset: SDK changed → reset Output Type and Model
+if sdk != st.session_state.get("_prev_cascade_sdk"):
+    st.session_state.pop("_cascade_type", None)
+    st.session_state.pop("_cascade_model", None)
+    st.session_state["_prev_cascade_sdk"] = sdk
+    st.rerun()
+
+# ── Step 2: Output Type Selectbox ─────────────────────────
+output_types = get_sdk_output_types(sdk)
+saved_type = st.session_state.get("_cascade_type")
+type_index = output_types.index(saved_type) if saved_type in output_types else 0
+output_type = st.selectbox("Output Type", options=output_types, index=type_index, key="_cascade_type")
+
+# Cascade reset: Output Type changed → reset Model
+if output_type != st.session_state.get("_prev_cascade_type"):
+    st.session_state.pop("_cascade_model", None)
+    st.session_state["_prev_cascade_type"] = output_type
+    st.rerun()
+
+# ── Step 3: Model Selectbox ───────────────────────────────
+models = filter_models_by_sdk_type(sdk, output_type)
+saved_model_id = st.session_state.get("_model", "")
+model_index = 0
+if saved_model_id:
+    for i, m in enumerate(models):
+        if m["id"] == saved_model_id:
+            model_index = i
+            break
 model = st.selectbox(
     "Model",
-    options=AVAILABLE_MODELS,
-    format_func=lambda m: f"{_PROVIDER_EMOJI.get(m.get('provider', ''), '')} {m['label']}",
-    index=model_index,
+    options=models if models else ["No models available"],
+    format_func=lambda m: f"{_PROVIDER_EMOJI.get(m.get('provider', ''), '')} {m['label']}" if isinstance(m, dict) else m,
+    index=model_index if models else 0,
+    key="_cascade_model",
 )
+if not models:
+    st.warning("No models match the selected SDK and Output Type combination.")
 
 temperature = st.slider(
     "Temperature",
@@ -80,11 +126,6 @@ temperature = st.slider(
     0.05,
     key="_temperature",
 )
-
-# Auto-detected output type based on model selection
-model_id = model["id"] if isinstance(model, dict) else model
-output_type = get_output_type(model_id)
-st.caption(f"Output: **{output_type}**")
 
 # --- Dynamic Input Fields Builder ---
 st.subheader("Input Fields")
@@ -212,7 +253,7 @@ if st.button("Save Template", type="primary"):
             st.success("Template created!")
 
         # Clear all template editing state so it doesn't leak into future Create visits
-        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded"]:
+        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type"]:
             st.session_state.pop(k, None)
         st.session_state.input_fields = []
         st.switch_page("pages/00_home.py")

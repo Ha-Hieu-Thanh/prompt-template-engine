@@ -58,6 +58,9 @@ AVAILABLE_MODELS = [
     {"id": "wan2.2-i2v-plus",    "label": "Wan 2.2 I2V Plus — [text+image→video] balanced"},
     {"id": "wan2.1-i2v-plus",    "label": "Wan 2.1 I2V Plus — [text+image→video] quality"},
     {"id": "wan2.1-i2v-turbo",   "label": "Wan 2.1 I2V Turbo — [text+image→video] fast"},
+    # TTS models (MultiModalConversation.call) [text→audio]
+    {"id": "qwen3-tts-flash",         "label": "Qwen 3 TTS Flash — [text→audio] fast speech synthesis"},
+    {"id": "qwen3-tts-instruct-flash", "label": "Qwen 3 TTS Instruct Flash — [text→audio] with instruction control"},
 ]
 
 # Models that MUST use Generation.call() — plain text endpoint
@@ -77,6 +80,12 @@ _VIDEO_MODELS = frozenset({
     "wan2.1-t2v-plus", "wan2.1-t2v-turbo",
     "wan2.6-i2v-flash", "wan2.2-i2v-plus",
     "wan2.1-i2v-plus", "wan2.1-i2v-turbo",
+})
+
+# Models that MUST use MultiModalConversation.call() — TTS (text→audio)
+_AUDIO_MODELS = frozenset({
+    "qwen3-tts-flash",
+    "qwen3-tts-instruct-flash",
 })
 
 
@@ -216,6 +225,52 @@ def _parse_video_response(response):
         return f"[Failed to parse video response: {e}]", "text", ""
 
 
+def _parse_tts_response(response, original_text):
+    """Parse a TTS MultiModalConversation response into (text, type, data).
+
+    The response may contain ``output.audio.url`` (WAV URL, valid ~24h) or
+    ``output.audio.data`` (base64-encoded audio). We download/save the audio
+    locally for persistent access.
+
+    Returns:
+        tuple: (response_text, response_type, response_data)
+            response_text = original input text (transcript)
+            response_type = "audio"
+            response_data = local file path to saved WAV
+    """
+    from prompt_template.audio_utils import download_and_save_audio, save_base64_audio
+
+    try:
+        output = response.output
+        audio = getattr(output, "audio", None) if hasattr(output, "audio") else output.get("audio")
+        if not audio:
+            return "[TTS returned no audio data]", "text", ""
+
+        url = None
+        b64_data = None
+
+        if isinstance(audio, dict):
+            url = audio.get("url") or audio.get("audio_url")
+            b64_data = audio.get("data")
+        elif isinstance(audio, str):
+            if audio.startswith("http"):
+                url = audio
+            else:
+                b64_data = audio
+
+        if url:
+            path = download_and_save_audio(url)
+            return original_text, "audio", path
+        if b64_data:
+            path = save_base64_audio(b64_data, "audio/wav")
+            return original_text, "audio", path
+
+        return "[TTS audio format not recognised]", "text", ""
+
+    except (AttributeError, TypeError, ValueError) as e:
+        return f"[Failed to parse TTS response: {e}]", "text", ""
+
+
 def _parse_multimodal_response(response, is_image):
     """Parse a MultiModalConversation response into (text, type, data).
 
@@ -265,12 +320,12 @@ def _parse_multimodal_response(response, is_image):
 
 
 def generate(system_prompt, user_prompt, model, temperature, files=None,
-             size="1280*720", duration=5):
+             size="1280*720", duration=5, **kwargs):
     """Generate content using the DashScope native SDK.
 
-    Routes text models to Generation.call() and multimodal/image models
-    to MultiModalConversation.call() to match DashScope's strict
-    model-to-endpoint requirements.
+    Routes text models to Generation.call(), multimodal/image models
+    to MultiModalConversation.call(), and TTS models to
+    MultiModalConversation.call() with speech parameters.
 
     Args:
         system_prompt: System-level instruction for the model.
@@ -282,12 +337,15 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
               Defaults to "1280*720".
         duration: Video duration in seconds. Only used for video models.
                   Defaults to 5.
+        **kwargs: Additional options.
+            voice (str): Voice name for TTS models (default "Cherry").
+            language (str): Language for TTS models (default "Auto").
 
     Returns:
         dict with keys:
-            - text: Generated response text (or display message).
-            - type: Response content type ("text", "image", or "video").
-            - response_data: Image/video URL if type is "image"/"video", else "".
+            - text: Generated response text (or input text for TTS).
+            - type: Response content type ("text", "image", "video", or "audio").
+            - response_data: Image/video URL or saved audio file path.
             - candidates: Raw response output from the API.
 
     Raises:
@@ -306,6 +364,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
     is_text = model in _TEXT_MODELS
     is_image = model in _IMAGE_MODELS
     is_video = model in _VIDEO_MODELS
+    is_tts = model in _AUDIO_MODELS
     t0 = time.time()
 
     try:
@@ -322,6 +381,16 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
                 img_url=img_path,
                 size=size,
                 duration=duration,
+            )
+        elif is_tts:
+            voice = kwargs.get("voice", "Cherry")
+            language = kwargs.get("language", "Auto")
+            response = MultiModalConversation.call(
+                model=model,
+                text=user_prompt,
+                voice=voice,
+                language_type=language,
+                stream=False,
             )
         elif is_text:
             user_content = _build_user_content(user_prompt, files)
@@ -408,7 +477,9 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
             model, response.status_code, error_msg,
         )
     else:
-        if is_text:
+        if is_tts:
+            response_text, response_type, response_data = _parse_tts_response(response, user_prompt)
+        elif is_text:
             response_text = _parse_text_response(response)
         elif is_video:
             response_text, response_type, response_data = _parse_video_response(response)

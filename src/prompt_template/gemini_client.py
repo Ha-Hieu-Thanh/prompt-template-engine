@@ -35,7 +35,7 @@ AVAILABLE_MODELS = [
     # Preview models
     {"id": "gemini-3.1-flash-image-preview", "label": "gemini-3.1-flash-image-preview — [text+image→text+image] image gen"},
     {"id": "gemini-2.5-flash-image", "label": "gemini-2.5-flash-image — [text+image→text+image] image gen"},
-    {"id": "gemini-3.1-flash-tts-preview", "label": "gemini-3.1-flash-tts-preview — [text→audio] TTS"},
+    {"id": "gemini-3.1-flash-tts-preview", "label": "Gemini 3.1 Flash TTS Preview — [text→audio] TTS"},
     {"id": "gemini-3.1-pro-preview","label": "Gemini 3.1 Pro Preview — [text+image+audio+video→text] advanced reasoning"},
     {"id": "gemini-3-flash-preview","label": "Gemini 3 Flash Preview — [text+image+audio+video→text] frontier performance"},
     # Video generation — Veo models (long-running async, sync polling wrapper)
@@ -56,6 +56,11 @@ _VIDEO_MODELS = frozenset({
     "veo-3.1-generate-preview",
     "veo-3.1-lite-generate-preview",
     "veo-2.0-generate-001",
+})
+
+# Models that generate audio via TTS (response_modalities=["AUDIO"])
+_AUDIO_MODELS = frozenset({
+    "gemini-3.1-flash-tts-preview",
 })
 
 
@@ -203,11 +208,11 @@ def _generate_video(client, system_prompt, user_prompt, model, files, log, t0,
 
 
 def generate(system_prompt, user_prompt, model, temperature, files=None,
-             size=None, duration=5):
+             size=None, duration=5, **kwargs):
     """Generate content using the Gemini API.
 
-    Supports text prompts, image uploads (via PIL), and arbitrary file types
-    (via bytes with MIME type detection).
+    Supports text prompts, image uploads (via PIL), arbitrary file types
+    (via bytes with MIME type detection), and TTS (audio output).
 
     Args:
         system_prompt: System-level instruction for the model.
@@ -218,12 +223,14 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
         size: Not used by Gemini/Veo (for interface consistency with DashScope).
         duration: Video duration in seconds. Only used for video models.
                   Defaults to 5.
+        **kwargs: Additional options.
+            voice_name (str): Voice name for TTS models (default "Puck").
 
     Returns:
         dict with keys:
-            - text: Generated response text.
-            - type: Response content type ("text", "image", or "video").
-            - response_data: MIME type if image/video, else "".
+            - text: Generated response text (or input text for TTS).
+            - type: Response content type ("text", "image", "video", or "audio").
+            - response_data: MIME type for image/video, saved file path for audio.
             - candidates: Raw response candidates from the API.
 
     Raises:
@@ -240,6 +247,7 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
     )
 
     is_video = model in _VIDEO_MODELS
+    is_tts = model in _AUDIO_MODELS
 
     t0 = time.time()
 
@@ -288,6 +296,16 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
         }
         if model in _IMAGE_MODELS:
             config_kwargs["response_modalities"] = ["TEXT", "IMAGE"]
+        if is_tts:
+            voice_name = kwargs.get("voice_name", "Puck")
+            config_kwargs["response_modalities"] = ["AUDIO"]
+            config_kwargs["speech_config"] = types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                        voice_name=voice_name,
+                    )
+                )
+            )
 
         response = client.models.generate_content(
             model=model,
@@ -355,10 +373,19 @@ def generate(system_prompt, user_prompt, model, temperature, files=None,
                             break
                         elif mt.startswith("audio/"):
                             response_type = "audio"
-                            response_data = mt
+                            raw = part.inline_data.data
+                            if isinstance(raw, bytes):
+                                from prompt_template.audio_utils import save_pcm_as_wav
+                                response_data = save_pcm_as_wav(raw)
+                            else:
+                                response_data = str(mt)
                             break
                 if response_type != "text":
                     break
+
+    # For TTS models, use the input prompt as the transcript if no text returned
+    if is_tts and not response_text:
+        response_text = user_prompt
 
     log.info(
         "Gemini generate() OK | model=%s | elapsed=%.2fs | "

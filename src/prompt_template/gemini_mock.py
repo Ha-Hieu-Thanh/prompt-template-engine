@@ -15,12 +15,18 @@ from unittest.mock import MagicMock
 
 _next_response = None
 _next_error = None
+
+# Audio/TTS models
+_AUDIO_MODELS = frozenset({"gemini-3.1-flash-tts-preview"})
+
 AVAILABLE_MODELS = [
     # Stable production models [text+image+audio+video→text]
     {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro — [text+image+audio+video→text] most advanced, complex reasoning"},
     {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash — [text+image+audio+video→text] best price-performance"},
     {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite — [text+image+audio+video→text] fastest, cheapest"},
     {"id": "gemini-3.1-flash-lite", "label": "Gemini 3.1 Flash-Lite — [text+image+audio+video→text] next-gen budget"},
+    # TTS model [text→audio]
+    {"id": "gemini-3.1-flash-tts-preview", "label": "Gemini 3.1 Flash TTS Preview — [text→audio] TTS"},
     # Preview models [text+image+audio+video→text]
     {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview — [text+image+audio+video→text] advanced reasoning"},
     {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview — [text+image+audio+video→text] frontier performance"},
@@ -55,21 +61,29 @@ DEFAULT_VIDEO_RESPONSE = {
     "candidates": [],
 }
 
+DEFAULT_AUDIO_RESPONSE = {
+    "text": "[Generated speech: test input text]",
+    "type": "audio",
+    "response_data": "uploads/tts_test_mock.wav",
+    "candidates": [],
+}
+
 
 def get_client():
     """Return a mock client object (never raises)."""
     return MagicMock()
 
 
-def generate(system_prompt, user_prompt, model, temperature, files=None):
-    """Mocked generate — returns queued response/error or DEFAULT_TEXT_RESPONSE.
+def generate(system_prompt, user_prompt, model, temperature, files=None, **kwargs):
+    """Mocked generate — returns queued response/error or default per model type.
 
     Args:
         system_prompt: Ignored (system-level instruction).
         user_prompt: Ignored (user message text).
-        model: Ignored (model ID string).
+        model: Model ID string (used for type-appropriate default).
         temperature: Ignored (sampling temperature).
         files: Ignored (optional list of file paths).
+        **kwargs: Ignored (additional options forwarded to real client).
 
     Returns:
         dict with keys: text, type, response_data, candidates.
@@ -89,6 +103,9 @@ def generate(system_prompt, user_prompt, model, temperature, files=None):
         resp = _next_response
         _next_response = None
         return resp
+
+    if model in _AUDIO_MODELS:
+        return dict(DEFAULT_AUDIO_RESPONSE)
 
     return dict(DEFAULT_TEXT_RESPONSE)
 

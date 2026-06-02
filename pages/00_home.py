@@ -1,5 +1,6 @@
 import streamlit as st
 from prompt_template.template_store import list_templates, delete_template
+from prompt_template.llm_client import get_provider_friendly
 
 st.set_page_config(page_title="Prompt Templates", layout="wide")
 
@@ -43,17 +44,19 @@ end = start + PAGE_SIZE
 page_templates = templates[start:end]
 
 # Table header
-hdr = st.columns([3, 3, 2, 3])
+hdr = st.columns([3, 3, 2, 1.5, 1.5, 3])
 hdr[0].markdown("**Name**")
 hdr[1].markdown("**Description**")
 hdr[2].markdown("**Model**")
-hdr[3].markdown("**Actions**")
+hdr[3].markdown("**SDK**")
+hdr[4].markdown("**Output Type**")
+hdr[5].markdown("**Actions**")
 
 st.divider()
 
 # Table rows
 for t in page_templates:
-    col1, col2, col3, col4 = st.columns([3, 3, 2, 3])
+    col1, col2, col3, col4, col5, col6 = st.columns([3, 3, 2, 1.5, 1.5, 3])
 
     with col1:
         st.write(f"**{t['name']}**")
@@ -66,6 +69,13 @@ for t in page_templates:
         st.write(t['model'])
 
     with col4:
+        provider_label = get_provider_friendly(t['model'])
+        st.write(provider_label)
+
+    with col5:
+        st.write(t.get('output_type', 'text'))
+
+    with col6:
         acol1, acol2, acol3, _ = st.columns([1, 1, 1, 1], gap="small")
         with acol1:
             if st.button("▶️", key=f"run_{t['id']}"):

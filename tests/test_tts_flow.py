@@ -88,8 +88,8 @@ from prompt_template import dashscope_client
 from prompt_template.dashscope_client import _AUDIO_MODELS, generate as ds_generate
 
 # Verify TTS models are registered
-check("qwen3-tts-flash in DashScope _AUDIO_MODELS",
-      "qwen3-tts-flash" in _AUDIO_MODELS)
+check("qwen3-tts-flash-2025-11-27 in DashScope _AUDIO_MODELS",
+      "qwen3-tts-flash-2025-11-27" in _AUDIO_MODELS)
 check("qwen3-tts-instruct-flash in DashScope _AUDIO_MODELS",
       "qwen3-tts-instruct-flash" in _AUDIO_MODELS)
 
@@ -114,7 +114,7 @@ with patch.object(dashscope_client, "MultiModalConversation") as mock_mmc:
         try:
             ds_result = ds_generate(
                 system_prompt="", user_prompt="Xin chào",
-                model="qwen3-tts-flash", temperature=0.7,
+                model="qwen3-tts-flash-2025-11-27", temperature=0.7,
                 voice="Cherry", language="Auto",
             )
             check("DashScope TTS returns audio type",
@@ -225,7 +225,7 @@ tts_ids = {m["id"] for m in AVAILABLE_MODELS if "tts" in m["id"]}
 check("Gemini TTS model in merged list",
       "gemini-3.1-flash-tts-preview" in tts_ids)
 check("DashScope TTS models in merged list",
-      "qwen3-tts-flash" in tts_ids and "qwen3-tts-instruct-flash" in tts_ids)
+      "qwen3-tts-flash-2025-11-27" in tts_ids and "qwen3-tts-instruct-flash" in tts_ids)
 
 # ── Summary ──────────────────────────────────────────────────────────────────
 

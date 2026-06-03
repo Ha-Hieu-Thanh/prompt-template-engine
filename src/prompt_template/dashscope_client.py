@@ -59,7 +59,7 @@ AVAILABLE_MODELS = [
     {"id": "wan2.1-i2v-plus",    "label": "Wan 2.1 I2V Plus — [text+image→video] quality"},
     {"id": "wan2.1-i2v-turbo",   "label": "Wan 2.1 I2V Turbo — [text+image→video] fast"},
     # TTS models (MultiModalConversation.call) [text→audio]
-    {"id": "qwen3-tts-flash",         "label": "Qwen 3 TTS Flash — [text→audio] fast speech synthesis"},
+    {"id": "qwen3-tts-flash-2025-11-27",         "label": "Qwen 3 TTS Flash — [text→audio] fast speech synthesis"},
     {"id": "qwen3-tts-instruct-flash", "label": "Qwen 3 TTS Instruct Flash — [text→audio] with instruction control"},
 ]
 
@@ -84,7 +84,7 @@ _VIDEO_MODELS = frozenset({
 
 # Models that MUST use MultiModalConversation.call() — TTS (text→audio)
 _AUDIO_MODELS = frozenset({
-    "qwen3-tts-flash",
+    "qwen3-tts-flash-2025-11-27",
     "qwen3-tts-instruct-flash",
 })
 

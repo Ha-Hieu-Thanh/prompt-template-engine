@@ -70,7 +70,7 @@ logs/                               ← API call logs (gitignored)
 - **LLM routing**: `llm_client.py` merges model lists from all 3 providers (Gemini, DashScope, OpenAI). `AVAILABLE_MODELS` has ~40+ entries. The `SDK` env var selects the active provider. Each provider's `generate()` returns a uniform dict: `{text, type, response_data, candidates}`.
 - **Output types**: text, image, video, audio — detected from model ID via `get_output_type()`. Run page shows different UI for each (display vs image vs video player vs audio player + download).
 - **Video generation**: Veo (Gemini) uses async polling (`client.operations.get`). Wan (DashScope) uses `VideoSynthesis.call()`. Both support image→video with reference images.
-- **TTS**: Gemini (`gemini-3.1-flash-tts-preview`) and DashScope (`qwen3-tts-flash`). Voice/language configurable. Audio saved as WAV in `uploads/`.
+- **TTS**: Gemini (`gemini-3.1-flash-tts-preview`) and DashScope (`qwen3-tts-flash-2025-11-27`). Voice/language configurable. Audio saved as WAV in `uploads/`.
 - **Auth**: `app.py` checks `APP_PASSWORD`. If set, login form blocks all pages via `st.stop()`. Sidebar hidden via CSS injection.
 - **Navigation**: `st.Page()` + `st.navigation()` in `app.py`. Pages navigate via `st.switch_page("pages/02_run.py")`.
 - **Edit mode**: `st.session_state._edit_tid` set by home page edit button, read by `01_create.py`.

@@ -59,7 +59,8 @@ for t in page_templates:
     col1, col2, col3, col4, col5, col6 = st.columns([3, 3, 2, 1.5, 1.5, 3])
 
     with col1:
-        st.write(f"**{t['name']}**")
+        flow_badge = " 🔄" if t.get("is_flow") else ""
+        st.write(f"**{t['name']}**{flow_badge}")
 
     with col2:
         desc = t.get("description", "") or ""

@@ -15,6 +15,8 @@ is_edit = template_id is not None
 
 if "input_fields" not in st.session_state:
     st.session_state.input_fields = []
+if "_flow_bindings" not in st.session_state:
+    st.session_state._flow_bindings = []
 
 if is_edit and not st.session_state.get("_loaded", False):
     t = get_template(int(template_id))

@@ -1,9 +1,107 @@
+import os
 import sqlite3
 
-DATABASE_PATH = "templates.db"
+DATABASE_PATH = os.environ.get("DATABASE_PATH", "templates.db")
 
+# ── Turso helpers ──────────────────────────────────────────────────────────────
+
+try:
+    import libsql as _libsql
+    _HAS_TURSO = True
+except ImportError:
+    try:
+        import libsql_experimental as _libsql  # deprecation fallback
+        _HAS_TURSO = True
+    except ImportError:
+        _HAS_TURSO = False
+
+
+class _TursoRow(dict):
+    __slots__ = ("_keys",)
+
+    def __init__(self, keys, values):
+        self._keys = keys
+        super().__init__(zip(keys, values))
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return super().__getitem__(self._keys[key])
+        return dict.__getitem__(self, key)
+
+
+class _TursoResult:
+    def __init__(self, result, columns):
+        self._result = result
+        self._columns = columns
+        self.lastrowid = None
+
+    def fetchone(self):
+        row = self._result.fetchone()
+        if row is None:
+            return None
+        return _TursoRow(self._columns, row)
+
+    def fetchall(self):
+        return [_TursoRow(self._columns, r) for r in self._result.fetchall()]
+
+
+class _TursoConnection:
+    def __init__(self, url, token):
+        self._conn = _libsql.connect(database=url, auth_token=token)
+        self._lastrowid = None
+
+    def execute(self, sql, params=None):
+        if params is not None:
+            result = self._conn.execute(sql, params)
+        else:
+            result = self._conn.execute(sql)
+
+        if sql.strip().upper().startswith("INSERT"):
+            try:
+                row = self._conn.execute("SELECT last_insert_rowid()").fetchone()
+                self._lastrowid = row[0] if row else None
+            except Exception:
+                self._lastrowid = None
+
+        columns = []
+        if hasattr(result, "description") and result.description:
+            columns = [col[0] for col in result.description]
+
+        wrapper = _TursoResult(result, columns)
+        wrapper.lastrowid = self._lastrowid
+        return wrapper
+
+    def executescript(self, sql_script):
+        for statement in sql_script.split(";"):
+            stmt = statement.strip()
+            if stmt:
+                try:
+                    self.execute(stmt)
+                except Exception as exc:
+                    raise RuntimeError(f"executescript error near: {stmt[:60]!r}") from exc
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
+# ── Public API ─────────────────────────────────────────────────────────────────
 
 def get_connection():
+    """Return a database connection (Turso remote or local SQLite)."""
+    turso_url = os.environ.get("TURSO_DATABASE_URL")
+    turso_token = os.environ.get("TURSO_AUTH_TOKEN")
+
+    if turso_url and turso_token:
+        if not _HAS_TURSO:
+            raise RuntimeError(
+                "TURSO_DATABASE_URL is set but 'libsql' is not installed.\n"
+                "  Run: uv add libsql"
+            )
+        return _TursoConnection(turso_url, turso_token)
+
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -73,11 +171,12 @@ def init_db():
 
 
 def migrate_db(conn):
-    """Run ALTER TABLE migrations for existing databases (backward compat)."""
-    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
+    try:
+        existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
+    except Exception:
+        return
     if "output_type" not in existing_cols:
         conn.execute("ALTER TABLE templates ADD COLUMN output_type TEXT NOT NULL DEFAULT 'text'")
-    # Re-fetch columns to avoid stale cache
     existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
     if "is_flow" not in existing_cols:
         conn.execute("ALTER TABLE templates ADD COLUMN is_flow INTEGER NOT NULL DEFAULT 0")

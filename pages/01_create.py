@@ -1,5 +1,6 @@
+import re
 import streamlit as st
-from prompt_template.template_store import create_template, get_template, update_template
+from prompt_template.template_store import create_template, get_template, update_template, set_flow_bindings, list_templates
 from prompt_template.llm_client import (AVAILABLE_MODELS, PROVIDER_FRIENDLY,
     get_output_type, filter_models_by_sdk_type, get_sdk_output_types,
     _get_provider)
@@ -43,14 +44,21 @@ if is_edit and not st.session_state.get("_loaded", False):
                 "placeholder": inp.get("placeholder", ""),
                 "options": inp.get("select_options", ""),
             })
+        st.session_state["_is_flow"] = t.get("is_flow", 0)
+        st.session_state["_flow_bindings"] = [
+            {"sub_template_id": b["sub_template_id"], "output_key": b["output_key"]}
+            for b in t.get("flow_bindings", [])
+        ]
         st.session_state["_loaded"] = True
 elif not is_edit:
     # On first visit, ensure clean state.  On reruns (e.g. after button click)
     # let Streamlit preserve widget values via the `key` parameter.
     if not st.session_state.get("_initialized", False):
         st.session_state._initialized = True
-        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type"]:
+        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type", "_is_flow", "_flow_bindings"]:
             st.session_state.pop(key, None)
+        st.session_state["_is_flow"] = False
+        st.session_state["_flow_bindings"] = []
         st.session_state.input_fields = []
 
 # Unknown model warning in edit mode
@@ -130,6 +138,75 @@ temperature = st.slider(
     key="_temperature",
 )
 
+# --- Flow Template Configuration ---
+st.divider()
+is_flow = st.checkbox(
+    "Flow Template",
+    value=st.session_state.get("_is_flow", False),
+    key="_is_flow",
+    help="When enabled, this template's {{placeholders}} can be filled by sub-template outputs. "
+         "Sub-templates run first, then their outputs pipe into this template.",
+)
+
+if st.session_state.get("_is_flow", False):
+    st.subheader("Sub-Templates")
+
+    all_templates = list_templates()
+    current_id = st.session_state.get("_edit_tid")
+
+    for i, binding in enumerate(st.session_state._flow_bindings):
+        with st.container(border=True):
+            st.write(f"**Sub-Template {i + 1}**")
+            cols = st.columns([2, 2, 0.5])
+            with cols[0]:
+                exclude_ids = set()
+                if current_id:
+                    exclude_ids.add(int(current_id))
+                for j, other in enumerate(st.session_state._flow_bindings):
+                    if j != i and other.get("sub_template_id"):
+                        exclude_ids.add(int(other["sub_template_id"]))
+
+                options = [t for t in all_templates if t["id"] not in exclude_ids]
+                opt_map = {t["id"]: t["name"] for t in options}
+                selected_id = binding.get("sub_template_id")
+
+                selected = st.selectbox(
+                    "Template",
+                    options=list(opt_map.keys()),
+                    format_func=lambda x: opt_map[x],
+                    index=list(opt_map.keys()).index(selected_id) if selected_id in opt_map else 0,
+                    key=f"flow_sub_{i}",
+                )
+                binding["sub_template_id"] = selected
+            with cols[1]:
+                binding["output_key"] = st.text_input(
+                    "Output Variable ({{key}})",
+                    value=binding.get("output_key", ""),
+                    key=f"flow_key_{i}",
+                )
+            with cols[2]:
+                if st.button("✕", key=f"flow_rm_{i}"):
+                    st.session_state._flow_bindings.pop(i)
+                    st.rerun()
+
+            if binding.get("sub_template_id"):
+                sub = get_template(binding["sub_template_id"])
+                if sub:
+                    with st.expander(f"Inputs of '{sub['name']}'"):
+                        if sub.get("inputs"):
+                            for field in sub["inputs"]:
+                                st.caption(
+                                    f"**{field['key']}** ({field['type']}): "
+                                    f"{field['label']}"
+                                    + (" *required" if field.get("required") else "")
+                                )
+                        else:
+                            st.caption("No input fields")
+
+    if st.button("+ Add Sub-Template"):
+        st.session_state._flow_bindings.append({"sub_template_id": None, "output_key": ""})
+        st.rerun()
+
 # --- Dynamic Input Fields Builder ---
 st.subheader("Input Fields")
 st.caption("Define the variables users will fill in when running this template.")
@@ -206,6 +283,25 @@ if st.button("Save Template", type="primary"):
             errors.append("All input fields must have a key.")
             break
 
+    is_flow_checked = st.session_state.get("_is_flow", False)
+    if is_flow_checked:
+        seen_keys = set()
+        for b in st.session_state._flow_bindings:
+            key = b.get("output_key", "").strip()
+            if not key:
+                errors.append("Each sub-template must have an output variable name.")
+                break
+            if not re.match(r"^\w+$", key):
+                errors.append(f"Output variable '{key}' is not a valid identifier. Use only letters, digits, underscores.")
+                break
+            if key in seen_keys:
+                errors.append(f"Duplicate output variable '{key}'. Each output key must be unique.")
+                break
+            if not b.get("sub_template_id"):
+                errors.append("Each sub-template must have a template selected.")
+                break
+            seen_keys.add(key)
+
     if errors:
         for err in errors:
             st.error(err)
@@ -230,6 +326,8 @@ if st.button("Save Template", type="primary"):
                 "sort_order": i,
             })
 
+        is_flow_val = 1 if st.session_state.get("_is_flow", False) else 0
+
         if is_edit:
             st.session_state.pop("_edit_tid", None)
             update_template(
@@ -241,10 +339,11 @@ if st.button("Save Template", type="primary"):
                 temperature,
                 inputs,
                 output_type=output_type,
+                is_flow=is_flow_val,
             )
-            st.success("Template updated!")
+            tid = int(template_id)
         else:
-            create_template(
+            tid = create_template(
                 name.strip(),
                 description.strip(),
                 system_prompt.strip(),
@@ -252,11 +351,21 @@ if st.button("Save Template", type="primary"):
                 temperature,
                 inputs,
                 output_type=output_type,
+                is_flow=is_flow_val,
             )
-            st.success("Template created!")
+
+        if is_flow_val:
+            bindings = [
+                {"sub_template_id": int(b["sub_template_id"]), "output_key": b["output_key"].strip()}
+                for b in st.session_state._flow_bindings
+                if b.get("sub_template_id") and b.get("output_key", "").strip()
+            ]
+            set_flow_bindings(tid, bindings)
+
+        st.success("Template updated!" if is_edit else "Template created!")
 
         # Clear all template editing state so it doesn't leak into future Create visits
-        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type"]:
+        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type", "_is_flow", "_flow_bindings"]:
             st.session_state.pop(k, None)
         st.session_state.input_fields = []
         st.switch_page("pages/00_home.py")

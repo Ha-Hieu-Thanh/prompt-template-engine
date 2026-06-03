@@ -7,6 +7,11 @@ import streamlit as st
 # Ensure the src/ package directory is on the path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
+# Ensure DB schema is up to date (migrate existing DB, create schema if not present)
+from prompt_template.database import init_db
+
+init_db()
+
 dotenv.load_dotenv()
 
 # Ensure required directories exist

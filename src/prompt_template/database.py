@@ -56,6 +56,17 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_template_inputs_template ON template_inputs(template_id);
         CREATE INDEX IF NOT EXISTS idx_history_template ON execution_history(template_id);
         CREATE INDEX IF NOT EXISTS idx_history_created ON execution_history(created_at);
+
+        CREATE TABLE IF NOT EXISTS template_flows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            main_template_id INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
+            sub_template_id INTEGER NOT NULL REFERENCES templates(id) ON DELETE CASCADE,
+            output_key TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_flows_main ON template_flows(main_template_id);
+        CREATE INDEX IF NOT EXISTS idx_flows_sub ON template_flows(sub_template_id);
     """)
     migrate_db(conn)
     conn.close()
@@ -66,3 +77,7 @@ def migrate_db(conn):
     existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
     if "output_type" not in existing_cols:
         conn.execute("ALTER TABLE templates ADD COLUMN output_type TEXT NOT NULL DEFAULT 'text'")
+    # Re-fetch columns to avoid stale cache
+    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
+    if "is_flow" not in existing_cols:
+        conn.execute("ALTER TABLE templates ADD COLUMN is_flow INTEGER NOT NULL DEFAULT 0")

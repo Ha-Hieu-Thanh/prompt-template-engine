@@ -65,6 +65,8 @@ from prompt_template.history_store import (
     delete_history,
 )
 from prompt_template.gemini_mock import generate, set_next_response, reset as mock_reset
+from prompt_template.flow_engine import execute_flow
+from prompt_template.template_store import set_flow_bindings, get_flow_bindings
 
 # ---------------------------------------------------------------------------
 # Test harness
@@ -296,6 +298,77 @@ def step_6_template_cleanup(tid):
 
 
 # ---------------------------------------------------------------------------
+# Step 7: Flow template scenario
+# ---------------------------------------------------------------------------
+def step_7_flow_scenario():
+    """Test flow template creation, bindings, and input group collection."""
+    print("--- Step 7: Flow template scenario ---")
+
+    leaf_a = create_template(
+        name="Flow Leaf A", description="", system_prompt="Answer {{query}}",
+        model="gemini-2.5-pro", temperature=0.7,
+        inputs=[{"key": "query", "label": "Query", "type": "TEXT", "required": 1,
+                 "placeholder": "", "select_options": "", "sort_order": 0}],
+        output_type="text", is_flow=0,
+    )
+    leaf_b = create_template(
+        name="Flow Leaf B", description="", system_prompt="Describe {{topic}}",
+        model="gemini-2.5-pro", temperature=0.7,
+        inputs=[{"key": "topic", "label": "Topic", "type": "TEXT", "required": 1,
+                 "placeholder": "", "select_options": "", "sort_order": 0}],
+        output_type="text", is_flow=0,
+    )
+
+    check("flow leaf A created", isinstance(leaf_a, int) and leaf_a > 0)
+    check("flow leaf B created", isinstance(leaf_b, int) and leaf_b > 0)
+    check("leaf A is_flow=0", get_template(leaf_a).get("is_flow") == 0)
+    check("leaf B is_flow=0", get_template(leaf_b).get("is_flow") == 0)
+
+    flow_id = create_template(
+        name="Flow Master", description="", system_prompt="Combine: {{out_a}} and {{out_b}}",
+        model="gemini-2.5-pro", temperature=0.7, inputs=[],
+        output_type="text", is_flow=1,
+    )
+    check("flow master created", isinstance(flow_id, int) and flow_id > 0)
+    check("flow master is_flow=1", get_template(flow_id).get("is_flow") == 1)
+
+    set_flow_bindings(flow_id, [
+        {"sub_template_id": leaf_a, "output_key": "out_a"},
+        {"sub_template_id": leaf_b, "output_key": "out_b"},
+    ])
+
+    bindings = get_flow_bindings(flow_id)
+    check("flow master has 2 bindings", len(bindings) == 2)
+    check("binding includes sub_template_name",
+          all(b.get("sub_template_name") for b in bindings))
+
+    tmpl = get_template(flow_id)
+    check("get_template includes flow_bindings", "flow_bindings" in tmpl)
+    check("get_template flow_bindings correct count", len(tmpl["flow_bindings"]) == 2)
+
+    from prompt_template.flow_engine import get_flow_input_groups
+    groups = get_flow_input_groups(flow_id)
+    check("get_flow_input_groups returns 2 groups", len(groups) == 2)
+    check("groups have path_display", all(g["path_display"] for g in groups))
+    check("groups have template_name", all(g["template_name"] for g in groups))
+
+    all_t = list_templates()
+    flow_entry = [t for t in all_t if t["id"] == flow_id]
+    check("list_templates shows is_flow for flow master",
+          len(flow_entry) > 0 and flow_entry[0].get("is_flow") == 1)
+
+    # Cleanup
+    delete_template(flow_id)
+    delete_template(leaf_a)
+    delete_template(leaf_b)
+
+    check("flow master deleted", get_template(flow_id) is None)
+    check("bindings cascade deleted", len(get_flow_bindings(flow_id)) == 0)
+    check("leaf A deleted", get_template(leaf_a) is None)
+    check("leaf B deleted", get_template(leaf_b) is None)
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 def main():
@@ -316,6 +389,7 @@ def main():
     step_4_verify_history(eid)
     step_5_history_cleanup(eid)
     step_6_template_cleanup(tid)
+    step_7_flow_scenario()
 
     # Summary
     total = passed + failed

@@ -143,15 +143,15 @@ with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key"}, clear=True):
         detail=f" | key={dashscope.api_key!r}",
     )
 
-# ── Test 1c: get_client with BASE_URL ─────────────────────────────────────────
+# ── Test 1c: get_client with DASHCOPE_BASE_URL ────────────────────────────────
 
-with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key", "BASE_URL": "https://custom.api.com"}, clear=True):
+with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key", "DASHCOPE_BASE_URL": "https://custom.api.com"}, clear=True):
     dashscope.api_key = None
     dashscope.base_http_api_url = None
     get_client()
     check(
         "Test 1c",
-        "get_client with BASE_URL: dashscope.base_http_api_url configured",
+        "get_client with DASHCOPE_BASE_URL: dashscope.base_http_api_url configured",
         dashscope.base_http_api_url == "https://custom.api.com",
         detail=f" | url={dashscope.base_http_api_url!r}",
     )
@@ -162,7 +162,7 @@ with patch.dict(os.environ, {"DASHCOPE_API_KEY": "sk-test-key"}, clear=True):
     get_client()
     check(
         "Test 1d",
-        "get_client without BASE_URL: dashscope.base_http_api_url stays None",
+        "get_client without DASHCOPE_BASE_URL: dashscope.base_http_api_url stays None",
         dashscope.base_http_api_url is None,
         detail=f" | url={dashscope.base_http_api_url!r}",
     )

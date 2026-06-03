@@ -110,7 +110,7 @@ def get_client():
             "Get a key at: https://dashscope.aliyun.com"
         )
     dashscope.api_key = api_key
-    base_url = os.getenv("BASE_URL")
+    base_url = os.getenv("DASHCOPE_BASE_URL")
     if base_url:
         dashscope.base_http_api_url = base_url.rstrip("/")
     return "dashscope"

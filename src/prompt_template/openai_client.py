@@ -77,7 +77,7 @@ def get_client():
     """Create and return an OpenAI API client.
 
     Reads OPENAI_API_KEY from environment (via python-dotenv).
-    Optionally reads BASE_URL for custom API endpoints (OpenAI-compatible).
+    Optionally reads OPENAI_BASE_URL for custom API endpoints (OpenAI-compatible).
 
     Returns:
         OpenAI: Configured OpenAI client.
@@ -93,7 +93,7 @@ def get_client():
             "Get a key at: https://platform.openai.com/api-keys"
         )
     kwargs = {"api_key": api_key}
-    base_url = os.getenv("BASE_URL")
+    base_url = os.getenv("OPENAI_BASE_URL")
     if base_url:
         kwargs["base_url"] = base_url
     return OpenAI(**kwargs)

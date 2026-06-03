@@ -144,15 +144,15 @@ def test_get_client_success(mock_openai_cls):
 test_get_client_success()
 
 
-# ── get_client: with BASE_URL ─────────────────────────────────────────────────
+# ── get_client: with OPENAI_BASE_URL ──────────────────────────────────────────
 
 @patch("prompt_template.openai_client.OpenAI")
 def test_get_client_base_url(mock_openai_cls):
     mock_instance = MagicMock()
     mock_openai_cls.return_value = mock_instance
-    with patch.dict(os.environ, {"OPENAI_API_KEY": "k", "BASE_URL": "https://custom.api.com"}):
+    with patch.dict(os.environ, {"OPENAI_API_KEY": "k", "OPENAI_BASE_URL": "https://custom.api.com"}):
         get_client()
-        check("Test 3c", "get_client with BASE_URL: base_url passed to OpenAI",
+        check("Test 3c", "get_client with OPENAI_BASE_URL: base_url passed to OpenAI",
               mock_openai_cls.call_args[1].get("base_url") == "https://custom.api.com",
               detail=f" | kwargs={mock_openai_cls.call_args[1]}")
 

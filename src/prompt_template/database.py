@@ -120,6 +120,7 @@ def init_db():
             model TEXT NOT NULL DEFAULT 'gemini-2.5-pro',
             temperature REAL NOT NULL DEFAULT 0.7,
             output_type TEXT NOT NULL DEFAULT 'text',
+            sdk TEXT NOT NULL DEFAULT 'Google Gemini',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -166,6 +167,22 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_flows_main ON template_flows(main_template_id);
         CREATE INDEX IF NOT EXISTS idx_flows_sub ON template_flows(sub_template_id);
     """)
+    # Create elevenlabs_voices cache table (individual execute calls for Turso compat)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS elevenlabs_voices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            voice_id TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            labels_json TEXT DEFAULT '',
+            category TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            gender TEXT DEFAULT '',
+            accent TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_elevenlabs_voices_name ON elevenlabs_voices(name)")
     migrate_db(conn)
     conn.close()
 
@@ -180,3 +197,28 @@ def migrate_db(conn):
     existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
     if "is_flow" not in existing_cols:
         conn.execute("ALTER TABLE templates ADD COLUMN is_flow INTEGER NOT NULL DEFAULT 0")
+    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(templates)").fetchall()}
+    if "sdk" not in existing_cols:
+        conn.execute("ALTER TABLE templates ADD COLUMN sdk TEXT NOT NULL DEFAULT 'Google Gemini'")
+
+    # Check for elevenlabs_voices table
+    try:
+        table_check = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='elevenlabs_voices'").fetchone()
+        if not table_check:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS elevenlabs_voices (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    voice_id TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL,
+                    labels_json TEXT DEFAULT '',
+                    category TEXT DEFAULT '',
+                    description TEXT DEFAULT '',
+                    gender TEXT DEFAULT '',
+                    accent TEXT DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_elevenlabs_voices_name ON elevenlabs_voices(name)")
+    except Exception:
+        pass  # Table creation failure shouldn't block migration

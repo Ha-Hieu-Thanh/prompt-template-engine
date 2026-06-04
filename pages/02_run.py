@@ -272,7 +272,7 @@ if output_type == "audio":
 
         language_code = st.selectbox(
             "Language (ISO 639-1)",
-            options=["", "en", "es", "fr", "de", "it", "pt", "pl", "tr", "ja", "ko", "zh", "ar", "hi"],
+            options=["", "en", "vi", "es", "fr", "de", "it", "pt", "pl", "tr", "ja", "ko", "zh", "ar", "hi"],
             index=0,
             key="_eleven_language",
             help="Optional language code for the TTS output.",

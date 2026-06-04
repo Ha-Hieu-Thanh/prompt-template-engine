@@ -1,8 +1,6 @@
 """Run Template page — select a template, fill in fields, call Gemini, see results."""
 
-import json
 import os
-import re
 
 import streamlit as st
 
@@ -10,6 +8,7 @@ from prompt_template.llm_client import generate, get_output_type
 from prompt_template.history_store import save_execution
 from prompt_template.template_store import get_template, list_templates
 from prompt_template.flow_engine import get_flow_input_groups, execute_flow, replace_variables
+from prompt_template.elevenlabs_client import get_cached_voices, update_voice_cache, get_client as el_get_client
 
 st.set_page_config(page_title="Run Template", layout="wide")
 st.title("▶️ Run Prompt Template")
@@ -189,6 +188,7 @@ else:
 output_type = get_output_type(template["model"])
 voice = "Puck"  # default for Gemini TTS
 language = "Auto"
+voice_id = None
 if output_type == "audio":
     st.subheader("🔊 TTS Settings")
     if template["model"].startswith("qwen"):
@@ -211,6 +211,88 @@ if output_type == "audio":
         options=["Auto", "vi-VN", "en-US", "zh-CN", "ja-JP", "ko-KR"],
         key="_tts_language",
     )
+
+    # ── ElevenLabs TTS Settings ──────────────────────────────────────────
+    if template["model"].startswith("eleven_"):
+        st.subheader("🔊 ElevenLabs TTS Settings")
+
+        if "_elevenlabs_voices_fetched" not in st.session_state:
+            st.session_state._elevenlabs_voices_fetched = False
+            st.session_state._elevenlabs_fetch_error = None
+
+        if not st.session_state._elevenlabs_voices_fetched:
+            voices = get_cached_voices()
+            if not voices:
+                with st.spinner("Fetching ElevenLabs voices..."):
+                    try:
+                        client = el_get_client()
+                        update_voice_cache(client)
+                        st.session_state._elevenlabs_voices_fetched = True
+                        st.rerun()
+                    except Exception as e:
+                        st.session_state._elevenlabs_fetch_error = str(e)
+                        st.session_state._elevenlabs_voices_fetched = True
+            else:
+                st.session_state._elevenlabs_voices_fetched = True
+
+        if st.session_state.get("_elevenlabs_fetch_error"):
+            st.warning(f"Voice list unavailable: {st.session_state._elevenlabs_fetch_error}. Enter Voice ID manually below.")
+
+        voice_id = "JBFqnCBsd6RMkjVDRZzb"  # Rachel default
+        voices = get_cached_voices()
+        if voices:
+            voice_options = {v["name"]: v["voice_id"] for v in voices if v.get("voice_id")}
+            if voice_options:
+                default_voice_name = "Rachel" if "Rachel" in voice_options else list(voice_options.keys())[0]
+                selected_voice_name = st.selectbox(
+                    "Voice",
+                    options=list(voice_options.keys()),
+                    index=list(voice_options.keys()).index(default_voice_name),
+                    key="_eleven_voice_name",
+                )
+                voice_id = voice_options[selected_voice_name]
+            else:
+                voice_id = st.text_input("Voice ID", value="JBFqnCBsd6RMkjVDRZzb", key="_eleven_voice_id_manual",
+                    help="Enter ElevenLabs voice ID. Click 'Update Voice List' to fetch available voices.")
+                st.warning("Voice list empty. Click 'Update Voice List' to fetch voices from ElevenLabs.")
+        else:
+            voice_id = st.text_input("Voice ID", value="JBFqnCBsd6RMkjVDRZzb", key="_eleven_voice_id_empty",
+                help="Enter ElevenLabs voice ID. Click 'Update Voice List' to fetch available voices.")
+
+        if st.button("🔄 Update Voice List", key="_eleven_update_voices"):
+            with st.spinner("Updating voice list..."):
+                try:
+                    client = el_get_client()
+                    count = update_voice_cache(client)
+                    st.session_state._elevenlabs_voices_fetched = True
+                    st.session_state._elevenlabs_fetch_error = None
+                    st.rerun()
+                except Exception as ex:
+                    st.error(f"Failed to update voice list: {ex}")
+
+        language_code = st.selectbox(
+            "Language (ISO 639-1)",
+            options=["", "en", "es", "fr", "de", "it", "pt", "pl", "tr", "ja", "ko", "zh", "ar", "hi"],
+            index=0,
+            key="_eleven_language",
+            help="Optional language code for the TTS output.",
+        )
+
+        col1, col2 = st.columns(2)
+        with col1:
+            stability = st.slider("Stability", 0.0, 1.0, 0.5, key="_eleven_stability",
+                help="Lower=more emotional range, Higher=more consistent")
+            style = st.slider("Style Exaggeration", 0.0, 1.0, 0.0, key="_eleven_style",
+                help="Amplify the original speaker's style. Higher values increase latency.")
+        with col2:
+            similarity_boost = st.slider("Similarity Boost", 0.0, 1.0, 0.75, key="_eleven_similarity",
+                help="How closely to adhere to the original voice")
+            use_speaker_boost = st.checkbox("Speaker Boost", value=False, key="_eleven_speaker_boost",
+                help="Boost similarity to original speaker (slightly higher latency)")
+
+        with st.expander("Advanced Settings"):
+            speed = st.slider("Speed", 0.5, 2.0, 1.0, key="_eleven_speed",
+                help="Speech speed. 1.0=normal")
 
 # ── Run Button ──────────────────────────────────────────────────────────────
 
@@ -259,7 +341,7 @@ if st.button("🚀 Run", type="primary"):
                                     label="Download Audio",
                                     data=f.read(),
                                     file_name=os.path.basename(audio_path),
-                                    mime="audio/wav",
+                                    mime="audio/mpeg" if audio_path.endswith(".mp3") else "audio/wav",
                                 )
                     else:
                         st.text(result["text"])
@@ -308,6 +390,13 @@ if st.button("🚀 Run", type="primary"):
                 template.get("system_prompt", ""), st.session_state._user_values
             )
 
+            stability = st.session_state.get("_eleven_stability", 0.5)
+            similarity_boost = st.session_state.get("_eleven_similarity", 0.75)
+            style = st.session_state.get("_eleven_style", 0.0)
+            use_speaker_boost = st.session_state.get("_eleven_speaker_boost", False)
+            speed = st.session_state.get("_eleven_speed", 1.0)
+            language_code = st.session_state.get("_eleven_language", "")
+
             with st.spinner("Calling Gemini API..."):
                 try:
                     result = generate(
@@ -321,6 +410,13 @@ if st.button("🚀 Run", type="primary"):
                         voice_name=voice,
                         voice=voice,
                         language=language,
+                        voice_id=voice_id if template["model"].startswith("eleven_") else None,
+                        stability=stability if template["model"].startswith("eleven_") else None,
+                        similarity_boost=similarity_boost if template["model"].startswith("eleven_") else None,
+                        style=style if template["model"].startswith("eleven_") else None,
+                        use_speaker_boost=use_speaker_boost if template["model"].startswith("eleven_") else None,
+                        speed=speed if template["model"].startswith("eleven_") else None,
+                        language_code=language_code if template["model"].startswith("eleven_") else None,
                     )
 
                     # ── Display Result ──
@@ -344,7 +440,7 @@ if st.button("🚀 Run", type="primary"):
                                 label="Download Audio",
                                 data=audio_bytes,
                                 file_name=os.path.basename(audio_path),
-                                mime="audio/wav",
+                                mime="audio/mpeg" if audio_path.endswith(".mp3") else "audio/wav",
                             )
                     else:
                         st.text(result["text"])

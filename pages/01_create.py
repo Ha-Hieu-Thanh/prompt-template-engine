@@ -1,7 +1,7 @@
 import re
 import streamlit as st
 from prompt_template.template_store import create_template, get_template, update_template, set_flow_bindings, list_templates
-from prompt_template.llm_client import (AVAILABLE_MODELS, PROVIDER_FRIENDLY,
+from prompt_template.llm_client import (PROVIDER_FRIENDLY,
     get_output_type, filter_models_by_sdk_type, get_sdk_output_types,
     _get_provider)
 
@@ -85,10 +85,11 @@ _PROVIDER_EMOJI = {
     "google-genai": "🟢",
     "dashscope": "🔵",
     "openai": "🟣",
+    "elevenlabs": "🔊",
 }
 
 # ── Step 1: SDK Selectbox ────────────────────────────────
-SDK_OPTIONS = ["Google Gemini", "DashScope", "OpenAI"]
+SDK_OPTIONS = ["Google Gemini", "DashScope", "OpenAI", "ElevenLabs"]
 saved_sdk = st.session_state.get("_cascade_sdk")
 sdk_index = SDK_OPTIONS.index(saved_sdk) if saved_sdk in SDK_OPTIONS else 0
 sdk = st.selectbox("SDK", options=SDK_OPTIONS, index=sdk_index, key="_cascade_sdk")

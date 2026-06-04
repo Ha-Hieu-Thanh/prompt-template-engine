@@ -189,7 +189,7 @@ output_type = get_output_type(template["model"])
 voice = "Puck"  # default for Gemini TTS
 language = "Auto"
 voice_id = None
-if output_type == "audio":
+if output_type == "audio" and not template["model"].startswith("eleven_"):
     st.subheader("🔊 TTS Settings")
     if template["model"].startswith("qwen"):
         voice_options = ["Cherry", "Serena", "Ethan", "Stella", "Moon", "Kai"]
@@ -212,87 +212,88 @@ if output_type == "audio":
         key="_tts_language",
     )
 
-    # ── ElevenLabs TTS Settings ──────────────────────────────────────────
-    if template["model"].startswith("eleven_"):
-        st.subheader("🔊 ElevenLabs TTS Settings")
 
-        if "_elevenlabs_voices_fetched" not in st.session_state:
-            st.session_state._elevenlabs_voices_fetched = False
-            st.session_state._elevenlabs_fetch_error = None
+# ── ElevenLabs TTS Settings ──────────────────────────────────────────
+if template["model"].startswith("eleven_"):
+    st.subheader("🔊 ElevenLabs TTS Settings")
 
-        if not st.session_state._elevenlabs_voices_fetched:
-            voices = get_cached_voices()
-            if not voices:
-                with st.spinner("Fetching ElevenLabs voices..."):
-                    try:
-                        client = el_get_client()
-                        update_voice_cache(client)
-                        st.session_state._elevenlabs_voices_fetched = True
-                        st.rerun()
-                    except Exception as e:
-                        st.session_state._elevenlabs_fetch_error = str(e)
-                        st.session_state._elevenlabs_voices_fetched = True
-            else:
-                st.session_state._elevenlabs_voices_fetched = True
+    if "_elevenlabs_voices_fetched" not in st.session_state:
+        st.session_state._elevenlabs_voices_fetched = False
+        st.session_state._elevenlabs_fetch_error = None
 
-        if st.session_state.get("_elevenlabs_fetch_error"):
-            st.warning(f"Voice list unavailable: {st.session_state._elevenlabs_fetch_error}. Enter Voice ID manually below.")
-
-        voice_id = "JBFqnCBsd6RMkjVDRZzb"  # Rachel default
+    if not st.session_state._elevenlabs_voices_fetched:
         voices = get_cached_voices()
-        if voices:
-            voice_options = {v["name"]: v["voice_id"] for v in voices if v.get("voice_id")}
-            if voice_options:
-                default_voice_name = "Rachel" if "Rachel" in voice_options else list(voice_options.keys())[0]
-                selected_voice_name = st.selectbox(
-                    "Voice",
-                    options=list(voice_options.keys()),
-                    index=list(voice_options.keys()).index(default_voice_name),
-                    key="_eleven_voice_name",
-                )
-                voice_id = voice_options[selected_voice_name]
-            else:
-                voice_id = st.text_input("Voice ID", value="JBFqnCBsd6RMkjVDRZzb", key="_eleven_voice_id_manual",
-                    help="Enter ElevenLabs voice ID. Click 'Update Voice List' to fetch available voices.")
-                st.warning("Voice list empty. Click 'Update Voice List' to fetch voices from ElevenLabs.")
-        else:
-            voice_id = st.text_input("Voice ID", value="JBFqnCBsd6RMkjVDRZzb", key="_eleven_voice_id_empty",
-                help="Enter ElevenLabs voice ID. Click 'Update Voice List' to fetch available voices.")
-
-        if st.button("🔄 Update Voice List", key="_eleven_update_voices"):
-            with st.spinner("Updating voice list..."):
+        if not voices:
+            with st.spinner("Fetching ElevenLabs voices..."):
                 try:
                     client = el_get_client()
-                    count = update_voice_cache(client)
+                    update_voice_cache(client)
                     st.session_state._elevenlabs_voices_fetched = True
-                    st.session_state._elevenlabs_fetch_error = None
                     st.rerun()
-                except Exception as ex:
-                    st.error(f"Failed to update voice list: {ex}")
+                except Exception as e:
+                    st.session_state._elevenlabs_fetch_error = str(e)
+                    st.session_state._elevenlabs_voices_fetched = True
+        else:
+            st.session_state._elevenlabs_voices_fetched = True
 
-        language_code = st.selectbox(
-            "Language (ISO 639-1)",
-            options=["", "en", "vi", "es", "fr", "de", "it", "pt", "pl", "tr", "ja", "ko", "zh", "ar", "hi"],
-            index=0,
-            key="_eleven_language",
-            help="Optional language code for the TTS output.",
-        )
+    if st.session_state.get("_elevenlabs_fetch_error"):
+        st.warning(f"Voice list unavailable: {st.session_state._elevenlabs_fetch_error}. Enter Voice ID manually below.")
 
-        col1, col2 = st.columns(2)
-        with col1:
-            stability = st.slider("Stability", 0.0, 1.0, 0.5, key="_eleven_stability",
-                help="Lower=more emotional range, Higher=more consistent")
-            style = st.slider("Style Exaggeration", 0.0, 1.0, 0.0, key="_eleven_style",
-                help="Amplify the original speaker's style. Higher values increase latency.")
-        with col2:
-            similarity_boost = st.slider("Similarity Boost", 0.0, 1.0, 0.75, key="_eleven_similarity",
-                help="How closely to adhere to the original voice")
-            use_speaker_boost = st.checkbox("Speaker Boost", value=False, key="_eleven_speaker_boost",
-                help="Boost similarity to original speaker (slightly higher latency)")
+    voice_id = "JBFqnCBsd6RMkjVDRZzb"  # Rachel default
+    voices = get_cached_voices()
+    if voices:
+        voice_options = {v["name"]: v["voice_id"] for v in voices if v.get("voice_id")}
+        if voice_options:
+            default_voice_name = "Rachel" if "Rachel" in voice_options else list(voice_options.keys())[0]
+            selected_voice_name = st.selectbox(
+                "Voice",
+                options=list(voice_options.keys()),
+                index=list(voice_options.keys()).index(default_voice_name),
+                key="_eleven_voice_name",
+            )
+            voice_id = voice_options[selected_voice_name]
+        else:
+            voice_id = st.text_input("Voice ID", value="JBFqnCBsd6RMkjVDRZzb", key="_eleven_voice_id_manual",
+                help="Enter ElevenLabs voice ID. Click 'Update Voice List' to fetch available voices.")
+            st.warning("Voice list empty. Click 'Update Voice List' to fetch voices from ElevenLabs.")
+    else:
+        voice_id = st.text_input("Voice ID", value="JBFqnCBsd6RMkjVDRZzb", key="_eleven_voice_id_empty",
+            help="Enter ElevenLabs voice ID. Click 'Update Voice List' to fetch available voices.")
 
-        with st.expander("Advanced Settings"):
-            speed = st.slider("Speed", 0.5, 2.0, 1.0, key="_eleven_speed",
-                help="Speech speed. 1.0=normal")
+    if st.button("🔄 Update Voice List", key="_eleven_update_voices"):
+        with st.spinner("Updating voice list..."):
+            try:
+                client = el_get_client()
+                count = update_voice_cache(client)
+                st.session_state._elevenlabs_voices_fetched = True
+                st.session_state._elevenlabs_fetch_error = None
+                st.rerun()
+            except Exception as ex:
+                st.error(f"Failed to update voice list: {ex}")
+
+    language_code = st.selectbox(
+        "Language (ISO 639-1)",
+        options=["", "en", "vi", "es", "fr", "de", "it", "pt", "pl", "tr", "ja", "ko", "zh", "ar", "hi"],
+        index=2,
+        key="_eleven_language",
+        help="Optional language code for the TTS output.",
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        stability = st.slider("Stability", 0.0, 1.0, 0.5, key="_eleven_stability",
+            help="Lower=more emotional range, Higher=more consistent")
+        style = st.slider("Style Exaggeration", 0.0, 1.0, 0.0, key="_eleven_style",
+            help="Amplify the original speaker's style. Higher values increase latency.")
+    with col2:
+        similarity_boost = st.slider("Similarity Boost", 0.0, 1.0, 0.75, key="_eleven_similarity",
+            help="How closely to adhere to the original voice")
+        use_speaker_boost = st.checkbox("Speaker Boost", value=False, key="_eleven_speaker_boost",
+            help="Boost similarity to original speaker (slightly higher latency)")
+
+    with st.expander("Advanced Settings"):
+        speed = st.slider("Speed", 0.5, 2.0, 1.0, key="_eleven_speed",
+            help="Speech speed. 1.0=normal")
 
 # ── Run Button ──────────────────────────────────────────────────────────────
 
@@ -395,7 +396,7 @@ if st.button("🚀 Run", type="primary"):
             style = st.session_state.get("_eleven_style", 0.0)
             use_speaker_boost = st.session_state.get("_eleven_speaker_boost", False)
             speed = st.session_state.get("_eleven_speed", 1.0)
-            language_code = st.session_state.get("_eleven_language", "")
+            language_code = st.session_state.get("_eleven_language", "vi")
 
             with st.spinner("Calling Gemini API..."):
                 try:

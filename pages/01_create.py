@@ -62,6 +62,7 @@ elif not is_edit:
         st.session_state["_is_flow"] = False
         st.session_state["_flow_bindings"] = []
         st.session_state.input_fields = []
+        st.session_state["_temperature"] = 0.7
 
 # Unknown model warning in edit mode
 if is_edit and st.session_state.get("_model", ""):
@@ -90,9 +91,7 @@ _PROVIDER_EMOJI = {
 
 # ── Step 1: SDK Selectbox ────────────────────────────────
 SDK_OPTIONS = ["Google Gemini", "DashScope", "OpenAI", "ElevenLabs"]
-saved_sdk = st.session_state.get("_cascade_sdk")
-sdk_index = SDK_OPTIONS.index(saved_sdk) if saved_sdk in SDK_OPTIONS else 0
-sdk = st.selectbox("SDK", options=SDK_OPTIONS, index=sdk_index, key="_cascade_sdk")
+sdk = st.selectbox("SDK", options=SDK_OPTIONS, key="_cascade_sdk")
 
 # Cascade reset: SDK changed → reset Output Type and Model
 if sdk != st.session_state.get("_prev_cascade_sdk"):
@@ -103,9 +102,7 @@ if sdk != st.session_state.get("_prev_cascade_sdk"):
 
 # ── Step 2: Output Type Selectbox ─────────────────────────
 output_types = get_sdk_output_types(sdk)
-saved_type = st.session_state.get("_cascade_type")
-type_index = output_types.index(saved_type) if saved_type in output_types else 0
-output_type = st.selectbox("Output Type", options=output_types, index=type_index, key="_cascade_type")
+output_type = st.selectbox("Output Type", options=output_types, key="_cascade_type")
 
 # Cascade reset: Output Type changed → reset Model
 if output_type != st.session_state.get("_prev_cascade_type"):
@@ -134,10 +131,9 @@ if not models:
 
 temperature = st.slider(
     "Temperature",
-    0.0,
-    2.0,
-    0.7,
-    0.05,
+    min_value=0.0,
+    max_value=2.0,
+    step=0.05,
     key="_temperature",
 )
 
@@ -145,7 +141,6 @@ temperature = st.slider(
 st.divider()
 is_flow = st.checkbox(
     "Flow Template",
-    value=st.session_state.get("_is_flow", False),
     key="_is_flow",
     help="When enabled, this template's {{placeholders}} can be filled by sub-template outputs. "
          "Sub-templates run first, then their outputs pipe into this template.",

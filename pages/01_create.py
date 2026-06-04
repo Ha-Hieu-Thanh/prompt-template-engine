@@ -18,7 +18,7 @@ if "input_fields" not in st.session_state:
 if "_flow_bindings" not in st.session_state:
     st.session_state._flow_bindings = []
 
-if is_edit and not st.session_state.get("_loaded", False):
+if is_edit and st.session_state.get("_loaded_tid") != template_id:
     t = get_template(int(template_id))
     if t:
         st.session_state["_name"] = t["name"]
@@ -51,13 +51,13 @@ if is_edit and not st.session_state.get("_loaded", False):
             {"sub_template_id": b["sub_template_id"], "output_key": b["output_key"]}
             for b in t.get("flow_bindings", [])
         ]
-        st.session_state["_loaded"] = True
+        st.session_state["_loaded_tid"] = template_id
 elif not is_edit:
     # On first visit, ensure clean state.  On reruns (e.g. after button click)
     # let Streamlit preserve widget values via the `key` parameter.
     if not st.session_state.get("_initialized", False):
         st.session_state._initialized = True
-        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type", "_is_flow", "_flow_bindings"]:
+        for key in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded_tid", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type", "_is_flow", "_flow_bindings"]:
             st.session_state.pop(key, None)
         st.session_state["_is_flow"] = False
         st.session_state["_flow_bindings"] = []
@@ -363,7 +363,7 @@ if st.button("Save Template", type="primary"):
         st.success("Template updated!" if is_edit else "Template created!")
 
         # Clear all template editing state so it doesn't leak into future Create visits
-        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type", "_is_flow", "_flow_bindings"]:
+        for k in ["_name", "_description", "_system_prompt", "_model", "_temperature", "_loaded_tid", "_cascade_sdk", "_cascade_type", "_cascade_model", "_prev_cascade_sdk", "_prev_cascade_type", "_is_flow", "_flow_bindings"]:
             st.session_state.pop(k, None)
         st.session_state.input_fields = []
         st.switch_page("pages/00_home.py")

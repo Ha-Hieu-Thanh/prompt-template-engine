@@ -15,11 +15,11 @@ import requests
 UPLOADS_DIR = "uploads"
 
 
-def _generate_filename(prefix="tts"):
-    """Generate a unique audio filename: {prefix}_{timestamp}_{uuid8}.wav"""
+def _generate_filename(prefix="tts", ext=".wav"):
+    """Generate a unique audio filename: {prefix}_{timestamp}_{uuid8}{ext}"""
     timestamp = int(time.time() * 1000)
     suffix = uuid.uuid4().hex[:8]
-    return os.path.join(UPLOADS_DIR, f"{prefix}_{timestamp}_{suffix}.wav")
+    return os.path.join(UPLOADS_DIR, f"{prefix}_{timestamp}_{suffix}{ext}")
 
 
 def save_pcm_as_wav(pcm_bytes, sample_rate=24000, channels=1, sample_width=2):
@@ -84,6 +84,22 @@ def save_base64_audio(base64_data, mime_type):
     path = _generate_filename()
     with open(path, "wb") as f:
         f.write(data)
+    return os.path.abspath(path)
+
+
+def save_mp3(mp3_bytes, prefix="tts"):
+    """Save raw MP3 bytes to a file.
+
+    Args:
+        mp3_bytes: Raw MP3 audio data (complete format, no conversion needed).
+        prefix: Filename prefix.
+
+    Returns:
+        str: Absolute path to the saved MP3 file.
+    """
+    path = _generate_filename(prefix, ".mp3")
+    with open(path, "wb") as f:
+        f.write(mp3_bytes)
     return os.path.abspath(path)
 
 

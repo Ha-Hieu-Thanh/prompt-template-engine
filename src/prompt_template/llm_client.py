@@ -12,18 +12,21 @@ dotenv.load_dotenv()
 SDK_GOOGLE = "google-genai"
 SDK_OPENAI = "openai"
 SDK_DASHSCOPE = "dashscope"
+SDK_ELEVENLABS = "elevenlabs"
 
 # ── Friendly SDK labels for UI display ────────────────────────────
 PROVIDER_FRIENDLY = {
     "google-genai": "Google Gemini",
     "dashscope": "DashScope",
     "openai": "OpenAI",
+    "elevenlabs": "ElevenLabs",
 }
 
 # ── Merged model list from all providers ──────────────────────────────────
 from prompt_template.gemini_client import AVAILABLE_MODELS as _GEMINI_MODELS
 from prompt_template.dashscope_client import AVAILABLE_MODELS as _DASHSCOPE_MODELS
 from prompt_template.openai_client import AVAILABLE_MODELS as _OPENAI_MODELS
+from prompt_template.elevenlabs_client import AVAILABLE_MODELS as _ELEVENLABS_MODELS
 
 
 def _tag_models(models, provider):
@@ -34,6 +37,7 @@ AVAILABLE_MODELS = (
     _tag_models(_GEMINI_MODELS, SDK_GOOGLE)
     + _tag_models(_DASHSCOPE_MODELS, SDK_DASHSCOPE)
     + _tag_models(_OPENAI_MODELS, SDK_OPENAI)
+    + _tag_models(_ELEVENLABS_MODELS, SDK_ELEVENLABS)
 )
 
 
@@ -63,6 +67,10 @@ def get_client(model):
         return _get_client()
     if provider == SDK_DASHSCOPE:
         from prompt_template.dashscope_client import get_client as _get_client
+
+        return _get_client()
+    if provider == SDK_ELEVENLABS:
+        from prompt_template.elevenlabs_client import get_client as _get_client
 
         return _get_client()
     from prompt_template.gemini_client import get_client as _get_client
@@ -132,6 +140,19 @@ def generate(
             duration=duration,
             **kwargs,
         )
+    if provider == SDK_ELEVENLABS:
+        from prompt_template.elevenlabs_client import generate as _generate
+
+        return _generate(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            model=model,
+            temperature=temperature,
+            files=files,
+            size=size,
+            duration=duration,
+            **kwargs,
+        )
     from prompt_template.gemini_client import generate as _generate
 
     return _generate(
@@ -149,7 +170,7 @@ def generate(
 def get_output_type(model_id):
     """Detect the output content type (text/audio/image/video) from a model ID."""
     mid = model_id.lower()
-    if "tts" in mid:
+    if "tts" in mid or mid.startswith("eleven_"):
         return "audio"
     if "image" in mid or mid.startswith("wan2.7-image") or mid.startswith("dall-e"):
         return "image"

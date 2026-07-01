@@ -165,16 +165,27 @@ def _voice_to_row(v):
 
 
 def fetch_voices_from_api(client):
-    """Fetch available voices from ElevenLabs API (read-only, no write side effects).
+    """Fetch ALL available voices from ElevenLabs API with pagination.
 
-    Args:
-        client: ElevenLabs client instance.
-
-    Returns:
-        list: Voice objects from SDK.
+    Uses page_size=100 (max per page) and follows next_page_token to
+    collect every voice across all pages.
     """
-    response = client.voices.search()
-    return list(response.voices) if response and hasattr(response, "voices") else []
+    all_voices = []
+    next_token = None
+    while True:
+        response = client.voices.search(page_size=100, next_page_token=next_token)
+        if not response or not hasattr(response, "voices"):
+            break
+        if response.voices:
+            all_voices.extend(response.voices)
+        # Compare to True explicitly — avoids infinite loops with mock
+        # objects where has_more is truthy but not actually True
+        if getattr(response, "has_more", None) is not True:
+            break
+        next_token = getattr(response, "next_page_token", None)
+        if not next_token:
+            break
+    return all_voices
 
 
 def get_cached_voices():
